@@ -15,7 +15,6 @@ use windows::Win32::{
 };
 
 use super::{App, TIMER_PEEK};
-use crate::tabbar::Metrics;
 
 /// The strip at the left edge that shows the column, in pixels at 100 %.
 const HOT_EDGE: i32 = 6;
@@ -42,7 +41,7 @@ impl App {
     /// The strip that stays at the page's left while the column hides by
     /// itself.
     pub(super) fn hot_edge(&self) -> i32 {
-        Metrics { scale: self.scale }.px(HOT_EDGE)
+        crate::frame::px(HOT_EDGE, self.scale)
     }
 
     /// Whether the pointer at `(x, y)` is on the strip that shows the column.
