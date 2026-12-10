@@ -137,8 +137,9 @@ Two settings in `settings.json` (no control in the Settings window yet):
   Zen's compact mode. The pointer at the window's left edge (a strip of 6
   pixels) shows it, and it hides again a moment after the pointer leaves it.
   The column pushes the page aside while it is shown: it is not drawn over the
-  page. It slides in and out as the column does when it is shown again. It
-  stays while a tab is dragged or the field is open.
+  page. The column slides in and out, and the page's left edge follows it
+  frame by frame (the page lays itself out at each step). It stays while a
+  tab is dragged or the field is open.
 - `"accent_color": "#RRGGBB"`: the accent of the interface (the loading ring,
   focus, checked boxes) and a faint tint of it on the shell and the rows. An
   empty text, or one that is not a color, keeps the built-in ink. Another

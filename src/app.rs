@@ -125,6 +125,8 @@ const TIMER_FIELD_WARM: usize = 6;
 const TIMER_PEEK: usize = 7;
 /// The slide of that column out of sight is nearly over (`peek_ui`).
 const TIMER_PEEK_END: usize = 8;
+/// One frame of the page's edge following the column (`peek_ui`).
+const TIMER_PEEK_ANIM: usize = 9;
 const FIELD_WARM_AFTER_MS: u32 = 1_500;
 const FIELD_WARM_AGAIN_MS: u32 = 300;
 /// One pass over the engine events stops after this much work: 200 views
@@ -216,6 +218,8 @@ struct App {
     peek_away: u8,
     /// The column slides out of sight: it is still in the layout.
     peek_closing: bool,
+    /// How far the column has come in, 0..1, while it slides (`peek_ui`).
+    peek_tween: Option<crate::anim::Tween<f32>>,
     layout: tabbar::Layout,
     surface: gfx::Surface,
     motion: tabbar::Motion,
@@ -619,6 +623,7 @@ pub fn run() -> windows::core::Result<()> {
         peek: false,
         peek_away: 0,
         peek_closing: false,
+        peek_tween: None,
         layout: Default::default(),
         surface: Default::default(),
         motion: {
@@ -1420,6 +1425,9 @@ unsafe extern "system" fn window_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lpar
                 TIMER_PEEK_END => {
                     with_app(|app| app.peek_finish());
                 }
+                TIMER_PEEK_ANIM => {
+                    with_app(|app| app.peek_anim_tick());
+                }
 
                 _ => {}
             }
@@ -1603,9 +1611,11 @@ impl App {
             self.profiles_shown(),
             self.settings.show_address_bar,
         );
-        if self.autohides() && !self.peek {
-            // The strip where the pointer is seen (`peek_ui`).
-            self.layout.content.left += self.hot_edge();
+        if self.autohides() {
+            // The page's left edge: at the strip where the pointer is seen
+            // while the column is hidden, and following the column as it
+            // slides (`peek_ui`).
+            self.layout.content.left = self.page_left(self.layout.content.left);
         }
         self.place_bookmarks();
         if self.fullscreen.on() {
