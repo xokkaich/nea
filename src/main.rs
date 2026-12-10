@@ -12,6 +12,7 @@ mod corners;
 mod cover;
 mod crx;
 mod curtain;
+mod custom;
 mod default_browser;
 mod design;
 mod diag;

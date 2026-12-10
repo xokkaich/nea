@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nea+ settings</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>/*NEA_CONFIG*/</script>
+<style>
+  :root {
+    --bg: #fafafa; --ink: #171717; --muted: #696969; --line: #e0e0e0; --card: #ffffff;
+    --accent: #171717; --on-accent: #fff;
+  }
+  :root[data-dark="1"] { --bg: #141414; --ink: #ededed; --muted: #9a9a9a; --line: #333; --card: #1d1d1d; --on-accent: #141414; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 680px; margin: 0 auto; padding: 28px 20px 80px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 18px; }
+  nav { display: flex; gap: 6px; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
+  nav button {
+    font: inherit; padding: 8px 14px; color: var(--muted); background: none; border: 0;
+    border-bottom: 2px solid transparent; cursor: pointer; margin-bottom: -1px;
+  }
+  nav button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+  section { display: none; }
+  section.on { display: block; }
+  .row {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 11px 14px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px;
+  }
+  .row .t { min-width: 0; }
+  .row .d { color: var(--muted); font-size: 12px; }
+  .ctl { display: flex; align-items: center; gap: 10px; flex: none; }
+  .val { width: 62px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 170px; accent-color: var(--accent); }
+  input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); }
+  input[type=color] { width: 44px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: none; }
+  input[type=text], select {
+    font: inherit; height: 30px; padding: 0 8px; color: var(--ink); background: var(--bg);
+    border: 1px solid var(--line); border-radius: 6px; width: 190px;
+  }
+  button.b { font: inherit; height: 30px; padding: 0 12px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+  button.b:hover { border-color: var(--accent); }
+  button.go { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  h2 { font-size: 13px; color: var(--muted); font-weight: 600; margin: 18px 2px 8px; text-transform: uppercase; letter-spacing: .04em; }
+  .tilerow { display: flex; align-items: center; gap: 8px; padding: 6px 14px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; margin-bottom: 6px; }
+  .tilerow span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tilerow small { color: var(--muted); }
+  .add { display: flex; gap: 8px; margin: 8px 0; flex-wrap: wrap; }
+  .add input { flex: 1; min-width: 120px; width: auto; }
+  .note { color: var(--muted); font-size: 12px; margin-top: 18px; }
+  .bad { display: none; padding: 10px 14px; border: 1px solid #c0392b; border-radius: 10px; margin-bottom: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Nea+ settings</h1>
+  <p class="sub">Changes apply at once and are kept in settings.json. Open a new tab to see the start page.</p>
+  <div class="bad" id="bad">This page cannot reach the browser: open it from Nea.</div>
+  <nav id="tabs" role="tablist">
+    <button data-tab="color" aria-selected="true">Colors</button>
+    <button data-tab="start" aria-selected="false">Start screen</button>
+    <button data-tab="panel" aria-selected="false">Side panel</button>
+  </nav>
+  <section id="color" class="on"></section>
+  <section id="start"></section>
+  <section id="panel"></section>
+  <p class="note">Open this page again with the gear on the new tab page, or the address of this file.</p>
+</main>
+<script>
+(function () {
+  "use strict";
+  var NEA = window.NEA || {};
+  var C = JSON.parse(JSON.stringify(NEA.custom || {}));
+  var B = JSON.parse(JSON.stringify(NEA.browser || {}));
+  var D = NEA.defaults || {};
+  var $ = function (id) { return document.getElementById(id); };
+  document.documentElement.dataset.dark = NEA.dark ? "1" : "0";
+  var accent = B.accent_color || NEA.accent || "#171717";
+  document.documentElement.style.setProperty("--accent", accent);
+
+  var canPost = !!(window.chrome && window.chrome.webview);
+  if (!canPost) $("bad").style.display = "block";
+  function post(message) {
+    if (canPost) { try { window.chrome.webview.postMessage(message); } catch (e) {} }
+  }
+
+  // "panel.width" -> {panel: {width: v}}
+  function nest(path, value) {
+    var parts = path.split("."), out = {}, at = out;
+    for (var i = 0; i < parts.length - 1; i++) { at[parts[i]] = {}; at = at[parts[i]]; }
+    at[parts[parts.length - 1]] = value;
+    return out;
+  }
+  function get(obj, path) { return path.split(".").reduce(function (o, k) { return o == null ? o : o[k]; }, obj); }
+  function put(obj, path, value) {
+    var parts = path.split("."), at = obj;
+    for (var i = 0; i < parts.length - 1; i++) at = at[parts[i]];
+    at[parts[parts.length - 1]] = value;
+  }
+  var timers = {};
+  function sendCustom(path, value, delay) {
+    put(C, path, value);
+    clearTimeout(timers[path]);
+    timers[path] = setTimeout(function () { post({ nea: "custom", patch: { custom: nest(path, value) } }); }, delay || 0);
+  }
+  function sendFlat(key, value) { B[key] = value; post({ nea: "custom", patch: nest(key, value) }); }
+
+  function row(title, desc, control, unit) {
+    var r = document.createElement("div"); r.className = "row";
+    var t = document.createElement("div"); t.className = "t";
+    var a = document.createElement("div"); a.textContent = title; t.appendChild(a);
+    if (desc) { var d = document.createElement("div"); d.className = "d"; d.textContent = desc; t.appendChild(d); }
+    var c = document.createElement("div"); c.className = "ctl";
+    [].concat(control).forEach(function (x) { c.appendChild(x); });
+    r.append(t, c);
+    return r;
+  }
+  function heading(text) { var h = document.createElement("h2"); h.textContent = text; return h; }
+
+  function range(path, min, max, step, unit) {
+    var input = document.createElement("input"); input.type = "range";
+    input.min = min; input.max = max; input.step = step || 1; input.value = get(C, path);
+    var val = document.createElement("span"); val.className = "val";
+    var show = function () { val.textContent = input.value + (unit || ""); };
+    show();
+    input.addEventListener("input", function () { show(); sendCustom(path, Number(input.value), 60); });
+    return [input, val];
+  }
+  function check(getter, setter) {
+    var input = document.createElement("input"); input.type = "checkbox"; input.checked = !!getter();
+    input.addEventListener("change", function () { setter(input.checked); });
+    return [input];
+  }
+  function customCheck(path) { return check(function () { return get(C, path); }, function (v) { sendCustom(path, v); }); }
+  function select(path, options) {
+    var s = document.createElement("select");
+    options.forEach(function (o) {
+      var e = document.createElement("option"); e.value = o[0]; e.textContent = o[1]; s.appendChild(e);
+    });
+    s.value = get(C, path);
+    s.addEventListener("change", function () { sendCustom(path, s.value); });
+    return [s];
+  }
+  function colorPick(getter, setter, clear) {
+    var input = document.createElement("input"); input.type = "color"; input.value = getter() || "#000000";
+    input.addEventListener("input", function () { setter(input.value); });
+    var b = document.createElement("button"); b.className = "b"; b.textContent = "Default";
+    b.addEventListener("click", function () { clear(); input.value = getter() || "#000000"; });
+    return [input, b];
+  }
+  function textField(path, placeholder, max) {
+    var i = document.createElement("input"); i.type = "text"; i.value = get(C, path) || ""; i.maxLength = max || 30;
+    if (placeholder) i.placeholder = placeholder;
+    i.addEventListener("input", function () { sendCustom(path, i.value.trim(), 250); });
+    return [i];
+  }
+  function button(text, fn, primary) {
+    var b = document.createElement("button"); b.className = "b" + (primary ? " go" : ""); b.textContent = text;
+    b.addEventListener("click", fn); return b;
+  }
+  function resetRow(what, label) {
+    return row("Reset " + label, "Back to the defaults of this page.", [button("Reset", function () {
+      post({ nea: "custom", reset: what });
+      if (what === "color") post({ nea: "custom", patch: { accent_color: "" } });
+      setTimeout(function () { location.reload(); }, 300);
+    })]);
+  }
+
+  // ----- Colors -----
+  (function () {
+    var s = $("color");
+    s.appendChild(heading("Browser"));
+    s.appendChild(row("Accent color", "The loading ring, focus, check boxes and the tint of the shell.",
+      colorPick(function () { return B.accent_color || NEA.accent; },
+        function (v) { sendFlat("accent_color", v); },
+        function () { sendFlat("accent_color", ""); })));
+    s.appendChild(row("Shell tint", "How much of the accent colors the window around the page.", range("color.tint", 0, 30, 1, " %")));
+    s.appendChild(resetRow("color", "colors"));
+  })();
+
+  // ----- Start screen -----
+  (function () {
+    var s = $("start");
+    s.appendChild(heading("Page"));
+    s.appendChild(row("New tab opens this page", "Off: a new tab opens the field, as in Nea.", check(function () { return B.new_tab_page; }, function (v) { sendFlat("new_tab_page", v); })));
+    s.appendChild(row("Font", null, select("start.font", [["system", "System"], ["serif", "Serif"], ["mono", "Monospace"], ["rounded", "Rounded"]])));
+    s.appendChild(row("Text size", null, range("start.font_scale", 80, 140, 5, " %")));
+    s.appendChild(row("Background color", "Empty follows the theme.", colorPick(
+      function () { return get(C, "start.bg") || (NEA.dark ? "#141414" : "#fafafa"); },
+      function (v) { sendCustom("start.bg", v, 100); },
+      function () { sendCustom("start.bg", ""); })));
+    var file = document.createElement("input"); file.type = "file"; file.accept = "image/*"; file.hidden = true;
+    file.addEventListener("change", function () {
+      var f = file.files && file.files[0]; if (!f) return;
+      var r = new FileReader();
+      r.onload = function () {
+        var img = new Image();
+        img.onload = function () {
+          var k = Math.min(1, 1920 / Math.max(img.width, img.height));
+          var c = document.createElement("canvas");
+          c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+          c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+          post({ nea: "custom-image", data: c.toDataURL("image/jpeg", 0.82).split(",")[1] });
+        };
+        img.src = r.result;
+      };
+      r.readAsDataURL(f);
+    });
+    s.appendChild(row("Background picture", "Scaled to 1920 px and kept in the data folder.", [
+      button("Choose…", function () { file.click(); }),
+      button("Remove", function () { post({ nea: "custom-image", data: null }); }), file]));
+    s.appendChild(row("Frosted glass cards", null, customCheck("start.glass")));
+    s.appendChild(row("Accent of this page", "Empty uses the browser's accent.", colorPick(
+      function () { return get(C, "start.accent") || B.accent_color || NEA.accent; },
+      function (v) { sendCustom("start.accent", v, 100); },
+      function () { sendCustom("start.accent", ""); })));
+
+    s.appendChild(heading("Widgets"));
+    s.appendChild(row("Clock", null, customCheck("start.clock")));
+    s.appendChild(row("24-hour clock", null, customCheck("start.clock_24h")));
+    s.appendChild(row("Clock size", null, range("start.clock_size", 24, 160, 2, " px")));
+    s.appendChild(row("Date", null, customCheck("start.date")));
+    s.appendChild(row("Greeting", "Shown when a name is set.", customCheck("start.greeting")));
+    s.appendChild(row("Your name", null, textField("start.name", "Name", 30)));
+    s.appendChild(row("Search field", null, customCheck("start.search")));
+    s.appendChild(row("Search field width", null, range("start.search_width", 320, 900, 10, " px")));
+    s.appendChild(row("Notes", "A text box that keeps what you write.", customCheck("start.notes")));
+    s.appendChild(row("Sites", null, customCheck("start.show_tiles")));
+    s.appendChild(row("Site size", null, range("start.tile_size", 64, 140, 2, " px")));
+
+    var list = document.createElement("div");
+    function drawTiles() {
+      list.textContent = "";
+      (C.start.tiles || []).forEach(function (t, i) {
+        var r = document.createElement("div"); r.className = "tilerow";
+        var span = document.createElement("span"); span.textContent = t.n || t.u;
+        var small = document.createElement("small"); small.textContent = t.u;
+        var x = button("Remove", function () {
+          C.start.tiles.splice(i, 1); sendCustom("start.tiles", C.start.tiles); drawTiles();
+        });
+        r.append(span, small, x); list.appendChild(r);
+      });
+    }
+    drawTiles();
+    s.appendChild(heading("Sites on the page"));
+    s.appendChild(list);
+    var add = document.createElement("div"); add.className = "add";
+    var n = document.createElement("input"); n.type = "text"; n.placeholder = "Name"; n.maxLength = 20;
+    var u = document.createElement("input"); u.type = "text"; u.placeholder = "https://example.com";
+    add.append(n, u, button("Add site", function () {
+      var url = u.value.trim();
+      if (!/^[a-z][a-z0-9+.-]*:/i.test(url)) url = "https://" + url;
+      C.start.tiles = (C.start.tiles || []).concat([{ n: n.value.trim(), u: url }]);
+      sendCustom("start.tiles", C.start.tiles); n.value = ""; u.value = ""; drawTiles();
+    }, true));
+    s.appendChild(add);
+    s.appendChild(resetRow("start", "start screen"));
+  })();
+
+  // ----- Side panel -----
+  (function () {
+    var s = $("panel");
+    s.appendChild(heading("Behavior"));
+    s.appendChild(row("Hide the panel until the pointer is at the left edge", "Like Zen's compact mode. Needs tabs on the side.",
+      check(function () { return B.sidebar_autohide; }, function (v) { sendFlat("sidebar_autohide", v); })));
+    s.appendChild(row("Strip that shows the panel", "The width of the edge that reacts to the pointer.", range("panel.hot_edge", 2, 24, 1, " px")));
+    s.appendChild(row("Delay before it hides", "How long the pointer must be away.", range("panel.hide_delay_ms", 0, 3000, 50, " ms")));
+    s.appendChild(heading("Animation"));
+    s.appendChild(row("Speed", "How long the panel takes to slide. 0 shows and hides it at once.", range("panel.slide_ms", 0, 800, 10, " ms")));
+    s.appendChild(row("Smoothness", "The curve of the slide.", select("panel.ease", [
+      ["move", "Nea (default)"], ["smooth", "Smooth"], ["gentle", "Gentle, strong ease-out"], ["snappy", "Snappy"], ["linear", "Linear"]])));
+    s.appendChild(row("Page follows the panel", "Off: the page moves at once instead of gliding (lighter on heavy pages).", customCheck("panel.follow_page")));
+    s.appendChild(heading("Size"));
+    s.appendChild(row("Panel width", null, range("panel.width", 180, 420, 4, " px")));
+    s.appendChild(row("Tab row height", "Lower is denser.", range("panel.row_height", 26, 52, 1, " px")));
+    s.appendChild(resetRow("panel", "side panel"));
+  })();
+
+  document.querySelectorAll("#tabs button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      document.querySelectorAll("#tabs button").forEach(function (x) { x.setAttribute("aria-selected", String(x === b)); });
+      document.querySelectorAll("section").forEach(function (x) { x.classList.toggle("on", x.id === b.dataset.tab); });
+    });
+  });
+})();
+</script>
+</body>
+</html>

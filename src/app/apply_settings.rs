@@ -52,10 +52,19 @@ impl App {
         }
     }
 
-    fn install_settings(&mut self, settings: Settings, save: bool) {
+    pub(super) fn install_settings(&mut self, settings: Settings, save: bool) {
         // The accent is a colour of the theme: a new one redraws the windows.
-        let theme_changed = settings.theme != self.settings.theme || settings.accent_color != self.settings.accent_color;
+        let page_changed = settings.custom != self.settings.custom
+            || settings.accent_color != self.settings.accent_color
+            || settings.sidebar_autohide != self.settings.sidebar_autohide
+            || settings.new_tab_page != self.settings.new_tab_page
+            || settings.search_url != self.settings.search_url;
+        let color_changed = settings.custom.color != self.settings.custom.color;
+        let panel_changed = settings.custom.panel != self.settings.custom.panel;
+        let theme_changed =
+            settings.theme != self.settings.theme || settings.accent_color != self.settings.accent_color || color_changed;
         crate::design::set_accent(&settings.accent_color);
+        crate::custom::set_runtime(&settings.custom);
         let shortcuts_changed = settings.shortcuts != self.settings.shortcuts;
         let split_changed = settings.split_view != self.settings.split_view;
         let bar_changed = settings.show_bookmarks_bar != self.settings.show_bookmarks_bar
@@ -66,6 +75,9 @@ impl App {
         let forgotten: Vec<String> =
             self.settings.notifications.keys().filter(|o| !settings.notifications.contains_key(*o)).cloned().collect();
         self.settings = settings;
+        if page_changed {
+            crate::newtab::refresh(&crate::design::palette(self.settings.theme), &self.settings);
+        }
         if !forgotten.is_empty() {
             self.notify_forget(&forgotten);
         }
@@ -94,7 +106,7 @@ impl App {
         if autohide_changed {
             self.peek_reset();
         }
-        if split_changed || bar_changed || autohide_changed {
+        if split_changed || bar_changed || autohide_changed || panel_changed {
             self.relayout();
         }
         self.invalidate();

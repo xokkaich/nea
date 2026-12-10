@@ -300,7 +300,7 @@ fn with_accent(mut base: Palette) -> Palette {
     base.accent = accent;
     base.accent_hover = accent.mix(if base.dark { Rgb::grey(0xFF) } else { Rgb::grey(0x00) }, 0.18);
     base.on_accent = if luminance(accent) > 0.4 { Rgb::grey(0x14) } else { Rgb::grey(0xFC) };
-    let tint = if base.dark { 0.10 } else { 0.07 };
+    let tint = crate::custom::tint() * if base.dark { 1.4 } else { 1.0 };
     for ground in [
         &mut base.chrome,
         &mut base.tab_hover,

@@ -510,6 +510,7 @@ pub fn run() -> windows::core::Result<()> {
     let mut settings: Settings = read_or_hold(&data.join("settings.json"));
     settings.migrate();
     crate::design::set_accent(&settings.accent_color);
+    crate::custom::set_runtime(&settings.custom);
     let session: Session = read_or_hold(&data.join("session.json"));
     let loading = Instant::now();
     let history = History::from_entries(read_or_hold::<Vec<Entry>>(&data.join("history.json")));
@@ -2141,7 +2142,7 @@ impl App {
     fn new_tab(&mut self) {
         if self.settings.new_tab_page
             && !self.locked()
-            && let Some(url) = crate::newtab::address(&self.palette, &self.settings.search_url)
+            && let Some(url) = crate::newtab::address(&self.palette, &self.settings, false)
         {
             if self.mode.is_some() {
                 self.close_omnibar();
@@ -2694,6 +2695,11 @@ impl App {
                 }
             }
             Event::WebMessage(id, source, json) => {
+                // Nea+ settings page and new tab page (`custom`).
+                if let Some(next) = crate::custom::from_message(&source, &json, &self.settings) {
+                    self.install_settings(next, true);
+                    return;
+                }
                 let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
                 if let Some(message) = crate::extension_shim::parse(&json, crate::extension_shim::token(), now) {
                     self.on_shim_message(id, message);

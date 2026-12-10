@@ -841,12 +841,12 @@ fn layout_vertical(
     m: &Metrics,
     toolbar: bool,
 ) -> Layout {
-    let side = m.px(COLUMN_W).min(width / 2);
+    let side = m.px(crate::custom::panel_width()).min(width / 2);
     let (pad, row, cell, air) = if toolbar {
         let edge = m.px(TOP_EDGE);
         (edge, m.px(TOP_TAB_H), m.px(TOP_TAB_H), edge)
     } else {
-        (m.px(COLUMN_PAD), m.px(COLUMN_ROW), m.px(PINNED_TILE_H), m.px(10))
+        (m.px(COLUMN_PAD), m.px(crate::custom::panel_row()), m.px(PINNED_TILE_H), m.px(10))
     };
     let gap = m.px(2);
 
@@ -960,9 +960,9 @@ fn layout_vertical(
 }
 
 /// The column: its width, the air at its sides, a tab row's height.
-const COLUMN_W: i32 = 248;
+pub const COLUMN_W: i32 = 248;
 const COLUMN_PAD: i32 = 10;
-const COLUMN_ROW: i32 = 34;
+pub const COLUMN_ROW: i32 = 34;
 /// A pinned tile's height in the column.
 const PINNED_TILE_H: i32 = 42;
 /// The corner of the column's address field, its pinned tiles and the
@@ -2251,7 +2251,7 @@ impl Motion {
         // request to show it.
         if !first && self.strip.width() == 0 && self.content.width() > 0 && layout.strip.width() > 0 && layout.vertical
         {
-            self.rail = Some(Tween::new(0.0, 1.0, now, specs::RAIL));
+            self.rail = Some(Tween::new(0.0, 1.0, now, crate::custom::slide_spec()));
         }
         if self.rail.as_ref().is_some_and(|r| !r.moving(now)) || layout.strip.width() == 0 {
             self.rail = None;
@@ -2457,7 +2457,8 @@ impl Motion {
     /// and the caller lays the window out again a little before the slide
     /// ends: a slide that ended first would put the column back in place.
     pub fn rail_out(&mut self, now: Instant) {
-        self.rail = Some(Tween::new(1.0, 0.0, now, crate::anim::Spec { ms: 300, ..specs::RAIL }));
+        let spec = crate::custom::slide_spec();
+        self.rail = Some(Tween::new(1.0, 0.0, now, crate::anim::Spec { ms: spec.ms * 5 / 4, ..spec }));
     }
 
     pub fn spin(&self) -> f32 {

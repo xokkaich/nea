@@ -76,6 +76,8 @@ pub struct Settings {
     /// With tabs at the side, the column hides until the pointer is at the
     /// window's left edge (`app::peek_ui`), as in Zen's compact mode.
     pub sidebar_autohide: bool,
+    /// Everything Nea+ adds, apart from the author's settings (`custom`).
+    pub custom: crate::custom::Custom,
     /// Two pages side by side (Ctrl+Alt+N, or a tab dropped on the page). On
     /// by default: it costs nothing until a pair exists.
     pub split_view: bool,
@@ -131,6 +133,7 @@ impl Default for Settings {
             new_tab_page: false,
             accent_color: String::new(),
             sidebar_autohide: false,
+            custom: crate::custom::Custom::default(),
             split_view: true,
             hover_preview: false,
             load_all_at_start: false,
@@ -159,6 +162,11 @@ pub fn from_window(current: &Settings, edited: Settings) -> Settings {
         passwords_never: current.passwords_never.clone(),
         update_url: current.update_url.clone(),
         site_zoom: current.site_zoom.clone(),
+        // Nea+ settings have their own page; the window has no control for them.
+        custom: current.custom.clone(),
+        accent_color: current.accent_color.clone(),
+        sidebar_autohide: current.sidebar_autohide,
+        new_tab_page: current.new_tab_page,
         // The window can only forget them all; the app adds each one.
         notifications: if edited.notifications.is_empty() { BTreeMap::new() } else { current.notifications.clone() },
         ..edited

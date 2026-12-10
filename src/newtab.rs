@@ -1,49 +1,74 @@
-//! The new tab page: a local page that a new tab can open instead of the
-//! field (Settings: `new_tab_page`). The page is `assets/newtab.html`. It is
-//! written to the data folder with the values it needs from the browser (the
-//! accent, light or dark, the search address) in front of it, and a tab opens
-//! its `file://` address. Its own choices (background, tiles, clock) stay in
-//! the page's local storage, so the browser keeps no state for them.
+//! The new tab page and the settings page of Nea+: two local pages
+//! (`assets/newtab.html`, `assets/settings.html`) kept in the data folder's
+//! `newtab` folder. Each is written with the browser's values in front of it
+//! (the accent, light or dark, the search address, the `custom` settings),
+//! and a tab opens its `file://` address. The pages keep no state of their
+//! own: a choice made on the settings page goes to the browser as a message
+//! (`custom::from_message`) and comes back in the next write.
 
 use std::{fs, path::PathBuf};
 
-use crate::{design::Palette, storage};
+use crate::{custom::Custom, design::Palette, settings::Settings, storage};
 
-/// The page, with `/*NEA_CONFIG*/` where the browser's values go.
-const PAGE: &str = include_str!("../assets/newtab.html");
+const START: &str = include_str!("../assets/newtab.html");
+const SETTINGS: &str = include_str!("../assets/settings.html");
 const MARKER: &str = "/*NEA_CONFIG*/";
 const DIR: &str = "newtab";
-const FILE: &str = "index.html";
+const START_FILE: &str = "index.html";
+const SETTINGS_FILE: &str = "settings.html";
 
-/// The page with the browser's values in it.
-pub fn render(palette: &Palette, search_url: &str) -> String {
+/// A page with the browser's values in it.
+fn render(page: &str, palette: &Palette, settings: &Settings) -> String {
     let accent = palette.accent;
     let config = serde_json::json!({
         "dark": palette.dark,
         "accent": format!("#{:02X}{:02X}{:02X}", accent.0, accent.1, accent.2),
-        "search": search_url,
+        "search": settings.search_url,
+        "custom": serde_json::to_value(&settings.custom).unwrap_or_default(),
+        "browser": {
+            "accent_color": settings.accent_color,
+            "sidebar_autohide": settings.sidebar_autohide,
+            "new_tab_page": settings.new_tab_page,
+        },
+        "defaults": serde_json::to_value(Custom::default()).unwrap_or_default(),
     });
     // `</` inside a script would end it early.
     let config = config.to_string().replace("</", "<\\/");
-    PAGE.replacen(MARKER, &format!("window.NEA={config};"), 1)
+    page.replacen(MARKER, &format!("window.NEA={config};"), 1)
 }
 
-/// Where the page is kept.
-fn path() -> PathBuf {
-    storage::data_dir().join(DIR).join(FILE)
+fn path(file: &str) -> PathBuf {
+    storage::data_dir().join(DIR).join(file)
 }
 
-/// Writes the page when it differs from the one on disk, and returns its
-/// address. `None` when the file cannot be written: the caller falls back to
-/// the field.
-pub fn address(palette: &Palette, search_url: &str) -> Option<String> {
-    let file = path();
-    let page = render(palette, search_url);
-    if fs::read_to_string(&file).ok().as_deref() != Some(page.as_str()) {
-        fs::create_dir_all(file.parent()?).ok()?;
-        fs::write(&file, page).ok()?;
+/// Writes a page when it differs from the one on disk.
+fn write(file: &str, page: String) -> Option<PathBuf> {
+    let path = path(file);
+    if fs::read_to_string(&path).ok().as_deref() != Some(page.as_str()) {
+        fs::create_dir_all(path.parent()?).ok()?;
+        fs::write(&path, page).ok()?;
     }
+    Some(path)
+}
+
+/// Writes both pages and returns the address of the page asked for: the new
+/// tab page, or the settings page. `None` when a file cannot be written: the
+/// caller falls back to the field.
+pub fn address(palette: &Palette, settings: &Settings, settings_page: bool) -> Option<String> {
+    let start = write(START_FILE, render(START, palette, settings))?;
+    let options = write(SETTINGS_FILE, render(SETTINGS, palette, settings))?;
+    let file = if settings_page { options } else { start };
     Some(file_url(&file.to_string_lossy()))
+}
+
+/// Writes both pages again after a setting changed, so a page that is open
+/// and reloaded, or opened by its address, shows the new values. Nothing is
+/// written before the first page was opened.
+pub fn refresh(palette: &Palette, settings: &Settings) {
+    if path(START_FILE).exists() {
+        let _ = write(START_FILE, render(START, palette, settings));
+        let _ = write(SETTINGS_FILE, render(SETTINGS, palette, settings));
+    }
 }
 
 /// `C:\Users\Ana Pérez\x.html` as `file:///C:/Users/Ana%20P%C3%A9rez/x.html`.
@@ -56,10 +81,4 @@ pub fn file_url(path: &str) -> String {
         }
     }
     url
-}
-
-/// Whether `url` is the new tab page (a tab that shows it is not "a site").
-#[allow(dead_code)] // for the hover card and the history, which skip it
-pub fn is_page(url: &str) -> bool {
-    url.starts_with("file:///") && url.ends_with("/newtab/index.html")
 }

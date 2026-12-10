@@ -17,23 +17,14 @@ use windows::Win32::{
 use std::time::Instant;
 
 use super::{App, TIMER_PEEK, TIMER_PEEK_ANIM, TIMER_PEEK_END};
-use crate::anim::{Spec, Tween, specs};
+use crate::anim::Tween;
 
-/// The strip at the left edge that shows the column, in pixels at 100 %.
-const HOT_EDGE: i32 = 6;
 /// How far beside the column the pointer may go before it is "away".
 const KEEP_BESIDE: i32 = 24;
 /// How often the pointer is looked at while the column is shown.
 const WATCH_EVERY_MS: u32 = 150;
-/// Ticks away from the column before it hides (3 x 150 ms).
-const AWAY_TICKS: u8 = 3;
-/// The window is laid out again this long after the column starts to slide
-/// out: a little before the slide (300 ms) ends.
-const SLIDE_OUT_SWAP_MS: u32 = 240;
 /// The page's edge follows the column once per frame (about 60 per second).
 const FRAME_MS: u32 = 16;
-/// The slide out lasts this long (`Motion::rail_out`).
-const SLIDE_OUT: Spec = Spec { ms: 300, ..specs::RAIL };
 
 impl App {
     /// The column hides by itself: the setting is on and the tabs are at the
@@ -51,7 +42,7 @@ impl App {
     /// The strip that stays at the page's left while the column hides by
     /// itself.
     pub(super) fn hot_edge(&self) -> i32 {
-        crate::frame::px(HOT_EDGE, self.scale)
+        crate::frame::px(crate::custom::hot_edge(), self.scale)
     }
 
     /// How far the column has come in, 0 (hidden) to 1 (in place).
@@ -67,6 +58,9 @@ impl App {
     pub(super) fn page_left(&self, shown: i32) -> i32 {
         let edge = self.hot_edge();
         let shown = shown.max(edge);
+        if !crate::custom::follow_page() && self.peek {
+            return shown;
+        }
         edge + ((shown - edge) as f32 * self.peek_progress()).round() as i32
     }
 
@@ -104,11 +98,15 @@ impl App {
         }
         self.peek = true;
         self.peek_away = 0;
-        self.peek_tween = Some(Tween::new(0.0, 1.0, Instant::now(), specs::RAIL));
+        // Slide off (0 ms): the column and the page are there at once.
+        let slides = crate::custom::slide_ms() > 0;
+        self.peek_tween = slides.then(|| Tween::new(0.0, 1.0, Instant::now(), crate::custom::slide_spec()));
         self.relayout();
         unsafe {
             SetTimer(Some(self.hwnd), TIMER_PEEK, WATCH_EVERY_MS, None);
-            SetTimer(Some(self.hwnd), TIMER_PEEK_ANIM, FRAME_MS, None);
+            if slides {
+                SetTimer(Some(self.hwnd), TIMER_PEEK_ANIM, FRAME_MS, None);
+            }
         }
     }
 
@@ -121,14 +119,24 @@ impl App {
         if !self.peek || self.peek_closing {
             return;
         }
+        if crate::custom::slide_ms() == 0 {
+            self.peek = false;
+            self.peek_tween = None;
+            self.peek_away = 0;
+            self.relayout();
+            return;
+        }
         let now = Instant::now();
         let from = self.peek_progress();
+        // The slide out lasts a quarter longer than the wait for the layout
+        // change, which comes a little before it ends (`Motion::rail_out`).
+        let spec = crate::custom::slide_spec();
         self.peek_closing = true;
-        self.peek_tween = Some(Tween::new(from, 0.0, now, SLIDE_OUT));
+        self.peek_tween = Some(Tween::new(from, 0.0, now, crate::anim::Spec { ms: spec.ms * 5 / 4, ..spec }));
         self.motion.rail_out(now);
         self.invalidate();
         unsafe {
-            SetTimer(Some(self.hwnd), TIMER_PEEK_END, SLIDE_OUT_SWAP_MS, None);
+            SetTimer(Some(self.hwnd), TIMER_PEEK_END, spec.ms, None);
             SetTimer(Some(self.hwnd), TIMER_PEEK_ANIM, FRAME_MS, None);
         }
     }
@@ -182,13 +190,15 @@ impl App {
         let inside = unsafe {
             GetCursorPos(&mut point).is_ok() && ScreenToClient(self.hwnd, &mut point).as_bool()
         };
-        let beside = KEEP_BESIDE * self.hot_edge() / HOT_EDGE.max(1);
+        let beside = crate::frame::px(KEEP_BESIDE, self.scale);
         let near = inside && point.x >= 0 && point.x < self.layout.content.left + beside;
         if near {
             self.peek_away = 0;
         } else {
-            self.peek_away += 1;
-            if self.peek_away >= AWAY_TICKS {
+            self.peek_away = self.peek_away.saturating_add(1);
+            // The wait, in looks of the timer, at least one.
+            let wait = crate::custom::hide_delay_ms().div_ceil(WATCH_EVERY_MS).clamp(1, 255) as u8;
+            if self.peek_away >= wait {
                 self.peek_stop();
             }
         }

@@ -121,29 +121,30 @@ floating video.
 
 ![Card on hover, tab switch and tab reorder](showcase/animations.gif)
 
-## New tab page and accent color
+## Nea+ settings (new tab page, colors, side panel)
 
-Two settings in `settings.json` (no control in the Settings window yet):
+Everything Nea+ adds is kept apart from the author's settings, in the
+`"custom"` block of `settings.json`, and has a settings page of its own: the
+gear on the new tab page opens `%APPDATA%\Nea\newtab\settings.html`. The page
+changes the browser through a message (`custom::from_message`); only the two
+local pages in the `newtab` folder are listened to, and every value is brought
+into its range. Changes apply at once and are written to settings.json.
 
-- `"new_tab_page": true`: the new tab button and the new tab shortcut open
-  Nea's own page, `%APPDATA%\Nea\newtab\index.html`, instead of the field.
-  Nea writes the page again each time it opens one, with the accent, the
-  light or dark theme and the search address of the browser. The page keeps
-  its own choices (background color or image, accent, name, clock, search
-  field, site tiles) in local storage. The gear button on the page opens them.
-  The page makes no network request. The default is `false`: the field opens
-  a tab, as before.
-- `"sidebar_autohide": true`: with tabs at the side, the column hides, as in
-  Zen's compact mode. The pointer at the window's left edge (a strip of 6
-  pixels) shows it, and it hides again a moment after the pointer leaves it.
-  The column pushes the page aside while it is shown: it is not drawn over the
-  page. The column slides in and out, and the page's left edge follows it
-  frame by frame (the page lays itself out at each step). It stays while a
-  tab is dragged or the field is open.
-- `"accent_color": "#RRGGBB"`: the accent of the interface (the loading ring,
-  focus, checked boxes) and a faint tint of it on the shell and the rows. An
-  empty text, or one that is not a color, keeps the built-in ink. Another
-  window of the profile takes the change when it comes to the front.
+- `new_tab_page` (true/false): the new tab button and shortcut open the new
+  tab page instead of the field. The default is `false`.
+- Colors: `accent_color` ("#RRGGBB"; empty keeps the built-in ink) and
+  `custom.color.tint` (0 to 30 %, how much the accent tints the shell).
+- Start screen, `custom.start`: clock (12 or 24 hours, size), date, greeting
+  and name, search field and its width, notes, sites (name, address, size),
+  font (system, serif, monospace, rounded), text size, background color or
+  picture (`newtab/bg.jpg`), frosted glass, the page's own accent. The page
+  makes no network request.
+- Side panel, `sidebar_autohide` and `custom.panel`: hide the column until the
+  pointer is at the window's left edge (the strip's width, the delay before it
+  hides), the speed of its slide in ms (0 is no slide), the curve (move,
+  smooth, gentle, snappy, linear), whether the page's edge follows the column
+  (the page lays itself out at each step; off, it moves at once), the width
+  (180 to 420 px) and the tab row's height (26 to 52 px).
 
 ## Status of each feature
 
