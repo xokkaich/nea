@@ -1,0 +1,39 @@
+# Keeps this fork on the author's releases. Once a day it merges the new
+# commits of Agustin-Delgado/nea into a branch and opens a pull request.
+# A conflict stops the merge and the job fails: fix it by hand in that branch.
+name: upstream-sync
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Merge upstream
+        run: |
+          git config user.name  "upstream-sync"
+          git config user.email "upstream-sync@users.noreply.github.com"
+          git remote add upstream https://github.com/Agustin-Delgado/nea.git
+          git fetch upstream main
+          if git merge-base --is-ancestor upstream/main HEAD; then
+            echo "Already up to date."; echo "UPDATED=no" >> "$GITHUB_ENV"; exit 0
+          fi
+          git checkout -B upstream-sync
+          git merge --no-edit upstream/main
+          git push --force origin upstream-sync
+          echo "UPDATED=yes" >> "$GITHUB_ENV"
+      - name: Open the pull request
+        if: env.UPDATED == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh pr create --base "${GITHUB_REF_NAME}" --head upstream-sync \
+            --title "Merge upstream Nea" --body "New commits from Agustin-Delgado/nea." \
+            || echo "A pull request is already open."

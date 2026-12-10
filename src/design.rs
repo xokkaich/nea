@@ -253,7 +253,65 @@ pub fn palette(theme: Theme) -> Palette {
         Theme::Dark => true,
         Theme::System => system_prefers_dark(),
     };
-    if dark { DARK } else { LIGHT }
+    with_accent(if dark { DARK } else { LIGHT })
+}
+
+/// The person's accent (Settings: `accent_color`) as `0x01RRGGBB`; 0 is none.
+/// A process-wide value: every window of the process draws with it, and
+/// `palette` stays a function of the theme alone.
+static ACCENT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// Parses "#RRGGBB" (the "#" is optional).
+pub fn parse_hex(text: &str) -> Option<Rgb> {
+    let hex = text.trim().trim_start_matches('#');
+    if hex.len() != 6 || !hex.is_ascii() {
+        return None;
+    }
+    let n = u32::from_str_radix(hex, 16).ok()?;
+    Some(Rgb((n >> 16) as u8, (n >> 8) as u8, n as u8))
+}
+
+/// Sets the accent from the setting's text; a text that is not a colour
+/// clears it.
+pub fn set_accent(text: &str) {
+    let value = parse_hex(text).map_or(0, |c| 0x0100_0000 | (c.0 as u32) << 16 | (c.1 as u32) << 8 | c.2 as u32);
+    ACCENT.store(value, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Relative luminance, 0 (black) to 1 (white), of an sRGB colour.
+fn luminance(c: Rgb) -> f32 {
+    let lin = |v: u8| {
+        let v = v as f32 / 255.0;
+        if v <= 0.03928 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+    };
+    0.2126 * lin(c.0) + 0.7152 * lin(c.1) + 0.0722 * lin(c.2)
+}
+
+/// `base` with the person's accent: the accent itself, its hover step, the
+/// ink on it, and a faint tint of it on the shell and the rows. The page's
+/// ground (`field`, `tab_active`) and the text keep their neutral steps, so
+/// the contrast of the text does not depend on the colour chosen.
+fn with_accent(mut base: Palette) -> Palette {
+    let value = ACCENT.load(std::sync::atomic::Ordering::Relaxed);
+    if value == 0 {
+        return base;
+    }
+    let accent = Rgb((value >> 16) as u8, (value >> 8) as u8, value as u8);
+    base.accent = accent;
+    base.accent_hover = accent.mix(if base.dark { Rgb::grey(0xFF) } else { Rgb::grey(0x00) }, 0.18);
+    base.on_accent = if luminance(accent) > 0.4 { Rgb::grey(0x14) } else { Rgb::grey(0xFC) };
+    let tint = if base.dark { 0.10 } else { 0.07 };
+    for ground in [
+        &mut base.chrome,
+        &mut base.tab_hover,
+        &mut base.tab_tile,
+        &mut base.selection,
+        &mut base.row_hover,
+        &mut base.pin_live,
+    ] {
+        *ground = ground.mix(accent, tint);
+    }
+    base
 }
 
 /// The frame attributes Windows 11 lets a window set on itself.

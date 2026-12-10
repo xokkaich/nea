@@ -1,0 +1,23 @@
+# Builds nea.exe with the custom changes on a Windows runner and keeps it as
+# a downloadable file of the run (Actions > Build nea.exe > Artifacts).
+name: Build nea.exe
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the pinned toolchain
+        shell: bash
+        run: rustup toolchain install
+      - name: Build
+        run: cargo build --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nea-custom
+          path: target/release/nea.exe

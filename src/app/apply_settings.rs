@@ -53,7 +53,9 @@ impl App {
     }
 
     fn install_settings(&mut self, settings: Settings, save: bool) {
-        let theme_changed = settings.theme != self.settings.theme;
+        // The accent is a colour of the theme: a new one redraws the windows.
+        let theme_changed = settings.theme != self.settings.theme || settings.accent_color != self.settings.accent_color;
+        crate::design::set_accent(&settings.accent_color);
         let shortcuts_changed = settings.shortcuts != self.settings.shortcuts;
         let split_changed = settings.split_view != self.settings.split_view;
         let bar_changed = settings.show_bookmarks_bar != self.settings.show_bookmarks_bar

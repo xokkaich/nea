@@ -41,6 +41,7 @@ mod look;
 mod memory;
 mod menu;
 mod msg_param;
+mod newtab;
 mod notifications;
 mod notify_watch;
 mod omnibar;

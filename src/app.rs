@@ -494,6 +494,7 @@ pub fn run() -> windows::core::Result<()> {
     // one. The next start reads it again.
     let mut settings: Settings = read_or_hold(&data.join("settings.json"));
     settings.migrate();
+    crate::design::set_accent(&settings.accent_color);
     let session: Session = read_or_hold(&data.join("session.json"));
     let loading = Instant::now();
     let history = History::from_entries(read_or_hold::<Vec<Entry>>(&data.join("history.json")));
@@ -2101,6 +2102,22 @@ impl App {
         }
     }
 
+    /// A new tab: Nea's own page when Settings ask for it (`newtab`), the
+    /// field otherwise (and when the page cannot be written).
+    fn new_tab(&mut self) {
+        if self.settings.new_tab_page
+            && !self.locked()
+            && let Some(url) = crate::newtab::address(&self.palette, &self.settings.search_url)
+        {
+            if self.mode.is_some() {
+                self.close_omnibar();
+            }
+            self.open_tab(&url, None);
+            return;
+        }
+        self.open_omnibar(Mode::NewTab);
+    }
+
     fn open_tab(&mut self, url: &str, at: Option<usize>) {
         let id = self.tabs.insert(url, "", false, at);
         self.tabs.select(id);
@@ -2817,7 +2834,7 @@ impl App {
                 let mode = if self.tabs.active.is_some() { Mode::Address } else { Mode::NewTab };
                 self.open_omnibar(mode);
             }
-            Command::NewTab => self.open_omnibar(Mode::NewTab),
+            Command::NewTab => self.new_tab(),
             Command::Fullscreen => self.toggle_fullscreen(),
             Command::ResetZoom => self.reset_zoom(),
             Command::NewPrivateTab => self.open_omnibar(Mode::NewPrivateTab),
@@ -3329,7 +3346,7 @@ impl App {
             }
             Some(Hit::NewTab) => {
                 self.motion.press(tabbar::HoverKey::NewTab);
-                self.open_omnibar(Mode::NewTab);
+                self.new_tab();
             }
             Some(Hit::Extensions) => {
                 self.motion.press(tabbar::HoverKey::Extensions);

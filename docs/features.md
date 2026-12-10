@@ -121,6 +121,23 @@ floating video.
 
 ![Card on hover, tab switch and tab reorder](showcase/animations.gif)
 
+## New tab page and accent color
+
+Two settings in `settings.json` (no control in the Settings window yet):
+
+- `"new_tab_page": true`: the new tab button and the new tab shortcut open
+  Nea's own page, `%APPDATA%\Nea\newtab\index.html`, instead of the field.
+  Nea writes the page again each time it opens one, with the accent, the
+  light or dark theme and the search address of the browser. The page keeps
+  its own choices (background color or image, accent, name, clock, search
+  field, site tiles) in local storage. The gear button on the page opens them.
+  The page makes no network request. The default is `false`: the field opens
+  a tab, as before.
+- `"accent_color": "#RRGGBB"`: the accent of the interface (the loading ring,
+  focus, checked boxes) and a faint tint of it on the shell and the rows. An
+  empty text, or one that is not a color, keeps the built-in ink. Another
+  window of the profile takes the change when it comes to the front.
+
 ## Status of each feature
 
 This table gives the status of each feature in this version. "Verified" means
