@@ -573,7 +573,7 @@ impl App {
             size.0,
             size.1,
             self.vertical,
-            self.collapsed,
+            self.column_hidden(),
             self.compact,
             &Metrics { scale },
             self.extension_slots(),
@@ -584,7 +584,7 @@ impl App {
             self.settings.show_address_bar,
         );
         // The bar's widths are measured at this window's scale.
-        let entries = if scale == self.scale && self.settings.show_bookmarks_bar && !self.collapsed {
+        let entries = if scale == self.scale && self.settings.show_bookmarks_bar && !self.column_hidden() {
             self.place_bookmarks_in(&mut layout);
             self.bookmark_entries().to_vec()
         } else {

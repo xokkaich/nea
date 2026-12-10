@@ -73,6 +73,9 @@ pub struct Settings {
     /// The interface's accent as "#RRGGBB" (`design::set_accent`); the empty
     /// text keeps the built-in ink. A text that is not a colour counts as empty.
     pub accent_color: String,
+    /// With tabs at the side, the column hides until the pointer is at the
+    /// window's left edge (`app::peek_ui`), as in Zen's compact mode.
+    pub sidebar_autohide: bool,
     /// Two pages side by side (Ctrl+Alt+N, or a tab dropped on the page). On
     /// by default: it costs nothing until a pair exists.
     pub split_view: bool,
@@ -127,6 +130,7 @@ impl Default for Settings {
             shortcuts: HashMap::new(),
             new_tab_page: false,
             accent_color: String::new(),
+            sidebar_autohide: false,
             split_view: true,
             hover_preview: false,
             load_all_at_start: false,

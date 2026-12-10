@@ -60,6 +60,7 @@ impl App {
         let split_changed = settings.split_view != self.settings.split_view;
         let bar_changed = settings.show_bookmarks_bar != self.settings.show_bookmarks_bar
             || settings.show_address_bar != self.settings.show_address_bar;
+        let autohide_changed = settings.sidebar_autohide != self.settings.sidebar_autohide;
         let bench_changed = settings.bench_enabled != self.settings.bench_enabled;
         let trackers_changed = settings.block_trackers != self.settings.block_trackers;
         let forgotten: Vec<String> =
@@ -90,7 +91,11 @@ impl App {
         if save {
             self.save_settings();
         }
-        if split_changed || bar_changed {
+        if autohide_changed {
+            self.peek = false;
+            self.peek_away = 0;
+        }
+        if split_changed || bar_changed || autohide_changed {
             self.relayout();
         }
         self.invalidate();

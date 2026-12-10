@@ -48,6 +48,7 @@ mod memory_ui;
 mod nav_ui;
 mod notify_ui;
 mod panel_ui;
+mod peek_ui;
 mod popups_ui;
 mod power_ui;
 mod preload_ui;
@@ -120,6 +121,8 @@ const TIMER_EVENTS: usize = 5;
 /// After the first paint, the field draws itself once out of sight (refer
 /// to `Omnibar::warm`), when nothing moves.
 const TIMER_FIELD_WARM: usize = 6;
+/// While the column of an auto-hiding sidebar is shown (`peek_ui`).
+const TIMER_PEEK: usize = 7;
 const FIELD_WARM_AFTER_MS: u32 = 1_500;
 const FIELD_WARM_AGAIN_MS: u32 = 300;
 /// One pass over the engine events stops after this much work: 200 views
@@ -205,6 +208,10 @@ struct App {
     collapsed: bool,
     /// The column shows the icons only (`tabbar::layout_compact`).
     compact: bool,
+    /// The column of an auto-hiding sidebar is shown now (`peek_ui`).
+    peek: bool,
+    /// Looks of the timer at which the pointer was away from it.
+    peek_away: u8,
     layout: tabbar::Layout,
     surface: gfx::Surface,
     motion: tabbar::Motion,
@@ -605,6 +612,8 @@ pub fn run() -> windows::core::Result<()> {
         vertical: session.vertical_tabs,
         collapsed: session.sidebar_collapsed,
         compact: session.sidebar_compact,
+        peek: false,
+        peek_away: 0,
         layout: Default::default(),
         surface: Default::default(),
         motion: {
@@ -1400,6 +1409,9 @@ unsafe extern "system" fn window_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lpar
                     let _doing = crate::diag::doing(&"timer:idle", 0);
                     with_app(|app| app.idle_work());
                 }
+                TIMER_PEEK => {
+                    with_app(|app| app.peek_tick());
+                }
 
                 _ => {}
             }
@@ -1573,7 +1585,7 @@ impl App {
             width,
             height,
             self.vertical,
-            self.collapsed,
+            self.column_hidden(),
             self.compact,
             &metrics,
             self.extension_slots(),
@@ -1583,6 +1595,10 @@ impl App {
             self.profiles_shown(),
             self.settings.show_address_bar,
         );
+        if self.autohides() && !self.peek {
+            // The strip where the pointer is seen (`peek_ui`).
+            self.layout.content.left += self.hot_edge();
+        }
         self.place_bookmarks();
         if self.fullscreen.on() {
             self.layout = fullscreen_ui::fullscreen_layout(width, height, self.vertical);
@@ -3283,6 +3299,10 @@ impl App {
             return;
         }
         if self.divider_drag(x) {
+            return;
+        }
+        if self.on_hot_edge(x, y) {
+            self.peek_start();
             return;
         }
         if self.group_mouse_move(x, y) || self.bookmark_mouse_move(x, y) {

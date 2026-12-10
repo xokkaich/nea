@@ -584,7 +584,7 @@ impl App {
             width,
             height,
             self.vertical,
-            self.collapsed,
+            self.column_hidden(),
             self.compact,
             &Metrics { scale: self.scale },
             self.extension_slots(),
