@@ -92,8 +92,7 @@ impl App {
             self.save_settings();
         }
         if autohide_changed {
-            self.peek = false;
-            self.peek_away = 0;
+            self.peek_reset();
         }
         if split_changed || bar_changed || autohide_changed {
             self.relayout();

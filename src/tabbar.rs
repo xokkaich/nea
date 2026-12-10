@@ -2452,6 +2452,14 @@ impl Motion {
         self.rail.as_ref().map_or(1.0, |t| t.value(self.at()))
     }
 
+    /// The column slides out to its edge: an auto-hiding sidebar hiding
+    /// (`app::peek_ui`). The layout still holds the column while it moves,
+    /// and the caller lays the window out again a little before the slide
+    /// ends: a slide that ended first would put the column back in place.
+    pub fn rail_out(&mut self, now: Instant) {
+        self.rail = Some(Tween::new(1.0, 0.0, now, crate::anim::Spec { ms: 300, ..specs::RAIL }));
+    }
+
     pub fn spin(&self) -> f32 {
         self.spin
     }

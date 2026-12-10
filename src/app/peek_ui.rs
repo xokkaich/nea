@@ -14,7 +14,9 @@ use windows::Win32::{
     UI::WindowsAndMessaging::{GetCursorPos, KillTimer, SetTimer},
 };
 
-use super::{App, TIMER_PEEK};
+use std::time::Instant;
+
+use super::{App, TIMER_PEEK, TIMER_PEEK_END};
 
 /// The strip at the left edge that shows the column, in pixels at 100 %.
 const HOT_EDGE: i32 = 6;
@@ -24,6 +26,9 @@ const KEEP_BESIDE: i32 = 24;
 const WATCH_EVERY_MS: u32 = 150;
 /// Ticks away from the column before it hides (3 x 150 ms).
 const AWAY_TICKS: u8 = 3;
+/// The window is laid out again this long after the column starts to slide
+/// out: a little before the slide (300 ms) ends.
+const SLIDE_OUT_SWAP_MS: u32 = 240;
 
 impl App {
     /// The column hides by itself: the setting is on and the tabs are at the
@@ -67,17 +72,46 @@ impl App {
         }
     }
 
-    /// Hides the column again.
+    /// Hides the column again: it slides out to the edge, and then the page
+    /// takes its room (`peek_finish`).
     pub(super) fn peek_stop(&mut self) {
         unsafe {
             let _ = KillTimer(Some(self.hwnd), TIMER_PEEK);
         }
-        if !self.peek {
+        if !self.peek || self.peek_closing {
+            return;
+        }
+        self.peek_closing = true;
+        self.motion.rail_out(Instant::now());
+        self.invalidate();
+        unsafe {
+            SetTimer(Some(self.hwnd), TIMER_PEEK_END, SLIDE_OUT_SWAP_MS, None);
+        }
+    }
+
+    /// The slide out is nearly over: the layout loses the column.
+    pub(super) fn peek_finish(&mut self) {
+        unsafe {
+            let _ = KillTimer(Some(self.hwnd), TIMER_PEEK_END);
+        }
+        if !self.peek_closing {
             return;
         }
         self.peek = false;
+        self.peek_closing = false;
         self.peek_away = 0;
         self.relayout();
+    }
+
+    /// The column is hidden at once, with no slide (the setting changed).
+    pub(super) fn peek_reset(&mut self) {
+        unsafe {
+            let _ = KillTimer(Some(self.hwnd), TIMER_PEEK);
+            let _ = KillTimer(Some(self.hwnd), TIMER_PEEK_END);
+        }
+        self.peek = false;
+        self.peek_closing = false;
+        self.peek_away = 0;
     }
 
     /// One look at the pointer while the column is shown.

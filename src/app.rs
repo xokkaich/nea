@@ -123,6 +123,8 @@ const TIMER_EVENTS: usize = 5;
 const TIMER_FIELD_WARM: usize = 6;
 /// While the column of an auto-hiding sidebar is shown (`peek_ui`).
 const TIMER_PEEK: usize = 7;
+/// The slide of that column out of sight is nearly over (`peek_ui`).
+const TIMER_PEEK_END: usize = 8;
 const FIELD_WARM_AFTER_MS: u32 = 1_500;
 const FIELD_WARM_AGAIN_MS: u32 = 300;
 /// One pass over the engine events stops after this much work: 200 views
@@ -212,6 +214,8 @@ struct App {
     peek: bool,
     /// Looks of the timer at which the pointer was away from it.
     peek_away: u8,
+    /// The column slides out of sight: it is still in the layout.
+    peek_closing: bool,
     layout: tabbar::Layout,
     surface: gfx::Surface,
     motion: tabbar::Motion,
@@ -614,6 +618,7 @@ pub fn run() -> windows::core::Result<()> {
         compact: session.sidebar_compact,
         peek: false,
         peek_away: 0,
+        peek_closing: false,
         layout: Default::default(),
         surface: Default::default(),
         motion: {
@@ -1411,6 +1416,9 @@ unsafe extern "system" fn window_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lpar
                 }
                 TIMER_PEEK => {
                     with_app(|app| app.peek_tick());
+                }
+                TIMER_PEEK_END => {
+                    with_app(|app| app.peek_finish());
                 }
 
                 _ => {}
