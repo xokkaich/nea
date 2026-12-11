@@ -157,6 +157,24 @@ into its range. Changes apply at once and are written to settings.json.
   apply either way. The ground is a picture the size of the column, made once
   and kept until the size or a setting changes.
 
+### DNS over HTTPS and larger tab rows
+
+- DNS over HTTPS, `custom.dns` (the Privacy tab of the settings page, as in
+  Firefox): `mode` "default" (the engine's own choice), "custom" (always secure
+  DNS) or "off" (the system's resolver); for "custom", `provider`
+  (cloudflare, google, quad9, nextdns, adguard or custom with `custom_url`, https
+  only) and `strict` (no fall-back to the system's resolver). The engine
+  reads it when it starts: `custom::engine_arguments` adds
+  `--enable-features=DnsOverHttps:Fallback/..../Templates/...` (or lists the
+  feature in `--disable-features`) to the switches `web::create_environment`
+  starts the engine with, so a change applies at the next start. The settings
+  page links Cloudflare's test page. There is no list of exceptions: the engine
+  takes none from a switch.
+- The column's rows, `custom.panel`: `row_height` (26 to 64 px, 40 by
+  default), `text_size` (10 to 22, 14) and `icon_size` (12 to 32, 18). Settings
+  written before the sizes were raised have their row height of 34 changed to
+  40 once (`sizes_version`).
+
 ## Status of each feature
 
 This table gives the status of each feature in this version. "Verified" means

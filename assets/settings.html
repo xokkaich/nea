@@ -60,6 +60,13 @@
   .seg button.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
   .themebox { padding: 12px 14px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px; }
   .preview { height: 54px; border-radius: 10px; border: 1px solid var(--line); margin: 10px 0 2px; }
+  .ok { padding: 10px 14px; border: 1px solid #2e7d32; background: rgba(46,125,50,.18); border-radius: 10px; margin-bottom: 10px; }
+  .warn { padding: 10px 14px; border: 1px solid #b26a00; background: rgba(178,106,0,.16); border-radius: 10px; margin-bottom: 10px; }
+  .radio { display: flex; gap: 12px; align-items: flex-start; padding: 11px 14px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px; cursor: pointer; }
+  .radio input { margin-top: 3px; accent-color: var(--accent); }
+  .radio .d { color: var(--muted); font-size: 12px; }
+  .sub2 { margin: 8px 0 0 30px; display: flex; flex-direction: column; gap: 8px; }
+  .sub2 label { display: flex; gap: 8px; align-items: center; }
   .bad { display: none; padding: 10px 14px; border: 1px solid #c0392b; border-radius: 10px; margin-bottom: 12px; }
 </style>
 </head>
@@ -72,10 +79,12 @@
     <button data-tab="color" aria-selected="true">Colors</button>
     <button data-tab="start" aria-selected="false">Start screen</button>
     <button data-tab="panel" aria-selected="false">Side panel</button>
+    <button data-tab="privacy" aria-selected="false">Privacy</button>
   </nav>
   <section id="color" class="on"></section>
   <section id="start"></section>
   <section id="panel"></section>
+  <section id="privacy"></section>
   <p class="note">Open this page again with the gear on the new tab page, or the address of this file.</p>
 </main>
 <script>
@@ -403,8 +412,73 @@
 
     s.appendChild(heading("Size"));
     s.appendChild(row("Panel width", null, range("panel.width", 180, 420, 4, " px")));
-    s.appendChild(row("Tab row height", "Lower is denser.", range("panel.row_height", 26, 52, 1, " px")));
+    s.appendChild(row("Tab row height", "Lower is denser.", range("panel.row_height", 26, 64, 1, " px")));
+    s.appendChild(row("Tab title size", null, range("panel.text_size", 10, 22, 1, " px")));
+    s.appendChild(row("Site icon size", null, range("panel.icon_size", 12, 32, 1, " px")));
     s.appendChild(resetRow("panel", "side panel"));
+  })();
+
+  // ----- Privacy: DNS over HTTPS -----
+  (function () {
+    var s = $("privacy");
+    var d = C.dns;
+    var NAMES = { cloudflare: "Cloudflare", google: "Google", quad9: "Quad9", nextdns: "NextDNS", adguard: "AdGuard", custom: "a custom provider" };
+    s.appendChild(heading("DNS over HTTPS"));
+    var intro = document.createElement("p"); intro.className = "sub";
+    intro.textContent = "The domain name system looks up the address of a site. Over HTTPS the lookup is encrypted, so your internet provider or others on the network cannot easily see which sites you are about to visit.";
+    s.appendChild(intro);
+    var status = document.createElement("div"); s.appendChild(status);
+    function paintStatus() {
+      status.className = d.mode === "custom" ? "ok" : "warn";
+      status.textContent = d.mode === "custom" ? "DNS over HTTPS uses " + (NAMES[d.provider] || "a provider") + "."
+        : d.mode === "off" ? "DNS over HTTPS is off: lookups go to your system's resolver."
+        : "DNS over HTTPS is left to the engine's default: it is used where your DNS provider supports it.";
+    }
+    var restart = document.createElement("p"); restart.className = "note";
+    restart.textContent = "A change takes effect the next time Nea is started.";
+    var opts = {};
+    var sub = document.createElement("div"); sub.className = "sub2";
+    function radio(value, title, desc, extra) {
+      var l = document.createElement("label"); l.className = "radio";
+      var i = document.createElement("input"); i.type = "radio"; i.name = "dns"; i.checked = d.mode === value;
+      i.addEventListener("change", function () { d.mode = value; sendCustom("dns.mode", value); paintStatus(); show(); });
+      var t = document.createElement("div");
+      var a = document.createElement("div"); a.textContent = title;
+      var b = document.createElement("div"); b.className = "d"; b.textContent = desc;
+      t.append(a, b);
+      if (extra) t.appendChild(extra);
+      l.append(i, t); s.appendChild(l); opts[value] = l;
+    }
+    function show() { sub.style.display = d.mode === "custom" ? "flex" : "none"; custom.style.display = d.provider === "custom" ? "" : "none"; }
+
+    // the options of the personal mode
+    var warn = document.createElement("label");
+    var wc = document.createElement("input"); wc.type = "checkbox"; wc.checked = !!d.strict;
+    wc.addEventListener("change", function () { d.strict = wc.checked; sendCustom("dns.strict", wc.checked); });
+    warn.append(wc, document.createTextNode("Always warn if secure DNS is unavailable (never fall back to the system's resolver)"));
+    var pick = document.createElement("label"); pick.appendChild(document.createTextNode("Choose provider:"));
+    var sel = document.createElement("select");
+    [["cloudflare", "Cloudflare (default)"], ["google", "Google"], ["quad9", "Quad9"], ["nextdns", "NextDNS"], ["adguard", "AdGuard"], ["custom", "Custom\u2026"]].forEach(function (o) {
+      var e = document.createElement("option"); e.value = o[0]; e.textContent = o[1]; sel.appendChild(e);
+    });
+    sel.value = d.provider;
+    sel.addEventListener("change", function () { d.provider = sel.value; sendCustom("dns.provider", sel.value); paintStatus(); show(); });
+    pick.appendChild(sel);
+    var custom = document.createElement("input"); custom.type = "text"; custom.placeholder = "https://dns.example.com/dns-query"; custom.value = d.custom_url || ""; custom.style.width = "100%";
+    custom.addEventListener("input", function () { d.custom_url = custom.value.trim(); sendCustom("dns.custom_url", d.custom_url, 400); });
+    sub.append(warn, pick, custom);
+
+    radio("default", "Default", "Use the engine's secure DNS in regions where it is available.");
+    radio("custom", "Personal", "Always use secure DNS, with control over the provider and the fall-back behaviour.", sub);
+    radio("off", "Off", "Use your system's DNS resolver.");
+    paintStatus(); show();
+    s.appendChild(restart);
+
+    var test = document.createElement("a"); test.href = "https://one.one.one.one/help/"; test.textContent = "Check that it works (opens Cloudflare's test page)";
+    test.style.color = "var(--accent)";
+    var tp = document.createElement("p"); tp.className = "note"; tp.appendChild(test);
+    var tp2 = document.createElement("span"); tp2.textContent = " The page says \u201cUsing DNS over HTTPS (DoH): Yes\u201d when it is on.";
+    tp.appendChild(tp2); s.appendChild(tp);
   })();
 
   document.querySelectorAll("#tabs button").forEach(function (b) {

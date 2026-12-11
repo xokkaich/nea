@@ -511,6 +511,7 @@ pub fn run() -> windows::core::Result<()> {
     // one. The next start reads it again.
     let mut settings: Settings = read_or_hold(&data.join("settings.json"));
     settings.migrate();
+    settings.custom.migrate();
     crate::design::set_accent(&settings.accent_color);
     crate::custom::set_runtime(&settings.custom);
     let session: Session = read_or_hold(&data.join("session.json"));

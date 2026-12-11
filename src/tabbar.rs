@@ -1411,7 +1411,13 @@ fn paint_new_tab(g: &Painter, p: &Paint) {
         let (_, cy) = plus.center();
         draw_plus(g, RectF::new(mark_x, cy - px(8.0), mark_x + px(16.0), cy + px(8.0)), px(4.5), ink, p.scale);
         let text = RectF::new(mark_x + px(24.0), plus.top, plus.right - px(8.0), plus.bottom);
-        let text_size = if p.layout.toolbar { size::TEXT_SMALL } else { size::TEXT };
+        let text_size = if p.layout.vertical {
+            crate::custom::text_size()
+        } else if p.layout.toolbar {
+            size::TEXT_SMALL
+        } else {
+            size::TEXT
+        };
         g.text("New tab", text, Font::new(px(text_size), size::REGULAR, Align::Leading), ink);
     } else {
         draw_plus(g, plus, px(5.0), ink, p.scale);
@@ -1544,7 +1550,7 @@ fn paint_tab(g: &Painter, p: &Paint, item: &Item, tab: &TabInfo, rect: RectF, sh
         };
         let ink = Color::from(ink).with_alpha(opacity);
 
-        let mark = px(size::MARK);
+        let mark = px(if vertical { crate::custom::icon_size() } else { size::MARK });
         let (cx, cy) = rect.center();
         let centred = item.pinned || p.layout.compact;
         let mark_x = if centred { cx - mark / 2.0 } else { rect.left + px(10.0) };
@@ -1571,7 +1577,7 @@ fn paint_tab(g: &Painter, p: &Paint, item: &Item, tab: &TabInfo, rect: RectF, sh
             }
             // One weight for every tab: a heavier active title is wider and
             // shifts as the selection moves. The ink alone says which is live.
-            let text_size = if vertical && !p.layout.toolbar { size::TEXT } else { size::TEXT_SMALL };
+            let text_size = if vertical { crate::custom::text_size() } else { size::TEXT_SMALL };
             let font = Font::new(px(text_size), size::REGULAR, Align::Leading);
             g.text(tab.label, text, font, ink);
             if let Some(close) = item.close.filter(|_| close_shown) {

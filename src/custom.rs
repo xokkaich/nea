@@ -95,6 +95,13 @@ pub struct PanelCfg {
     pub width: u16,
     /// A tab row's height in pixels at 100 %.
     pub row_height: u16,
+    /// The tab titles' size in pixels at 100 %.
+    pub text_size: u8,
+    /// The site icon's size in pixels at 100 %.
+    pub icon_size: u8,
+    /// 0 for settings written before the sizes were raised (`Custom::migrate`).
+    #[serde(default = "no_version")]
+    pub sizes_version: u8,
     /// How long the column takes to slide in or out; 0 shows and hides it at once.
     pub slide_ms: u16,
     /// The curve of that slide: "move", "smooth", "gentle", "snappy" or "linear".
@@ -113,11 +120,18 @@ pub struct PanelCfg {
     pub theme: PanelTheme,
 }
 
+fn no_version() -> u8 {
+    0
+}
+
 impl Default for PanelCfg {
     fn default() -> Self {
         Self {
             width: crate::tabbar::COLUMN_W as u16,
-            row_height: crate::tabbar::COLUMN_ROW as u16,
+            row_height: 40,
+            text_size: 14,
+            icon_size: 18,
+            sizes_version: 1,
             slide_ms: 250,
             ease: "move".into(),
             hot_edge: 6,
@@ -199,12 +213,100 @@ impl Default for StartCfg {
     }
 }
 
+/// DNS over HTTPS, as Firefox offers it: the engine's own resolver asks a
+/// provider over HTTPS, so the provider on the path (the internet provider,
+/// a network's resolver) does not see which sites are looked up. The engine
+/// reads this when it starts: a change applies at the next start of Nea.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct DnsCfg {
+    /// "default" (the engine's own choice), "custom" (always secure DNS, with
+    /// the provider below) or "off" (the system's resolver).
+    pub mode: String,
+    /// "cloudflare", "google", "quad9", "nextdns", "adguard" or "custom".
+    pub provider: String,
+    /// The address of the provider's DoH service, for "custom": https only.
+    pub custom_url: String,
+    /// With "custom": never fall back to the system's resolver. A site then
+    /// does not open while the secure DNS is out, instead of opening with
+    /// the lookup in the clear (Firefox's "always warn").
+    pub strict: bool,
+}
+
+impl Default for DnsCfg {
+    fn default() -> Self {
+        Self { mode: "default".into(), provider: "cloudflare".into(), custom_url: String::new(), strict: true }
+    }
+}
+
+const DNS_PROVIDERS: [(&str, &str); 5] = [
+    ("cloudflare", "https://cloudflare-dns.com/dns-query"),
+    ("google", "https://dns.google/dns-query"),
+    ("quad9", "https://dns.quad9.net/dns-query"),
+    ("nextdns", "https://dns.nextdns.io/dns-query"),
+    ("adguard", "https://dns.adguard-dns.com/dns-query"),
+];
+
+impl DnsCfg {
+    /// The service's address for the provider chosen.
+    fn template(&self) -> Option<String> {
+        if self.provider == "custom" {
+            return web_address(&self.custom_url).filter(|u| u.starts_with("https://"));
+        }
+        DNS_PROVIDERS.iter().find(|(name, _)| *name == self.provider).map(|(_, url)| url.to_string())
+    }
+}
+
+/// Percent-encoding for a value inside a switch's parameters.
+fn encode_param(text: &str) -> String {
+    let mut out = String::new();
+    for byte in text.bytes() {
+        match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => out.push(byte as char),
+            _ => out.push_str(&format!("%{byte:02X}")),
+        }
+    }
+    out
+}
+
+static DNS_ARGUMENTS: Mutex<String> = Mutex::new(String::new());
+
+/// The engine's switches with the DNS ones: what `web::create_environment`
+/// starts the engine with. Chromium takes one `--disable-features` switch (the
+/// last one wins), so "off" adds its feature to the list of the base one.
+pub fn engine_arguments() -> String {
+    let extra = DNS_ARGUMENTS.lock().map(|s| s.clone()).unwrap_or_default();
+    if extra.is_empty() {
+        return crate::web::ENGINE_ARGUMENTS.to_string();
+    }
+    if extra == "off" {
+        return format!("{},DnsOverHttps", crate::web::ENGINE_ARGUMENTS);
+    }
+    format!("{} {extra}", crate::web::ENGINE_ARGUMENTS)
+}
+
+fn dns_arguments(dns: &DnsCfg) -> String {
+    match dns.mode.as_str() {
+        "off" => "off".into(),
+        "custom" => match dns.template() {
+            Some(url) => format!(
+                "--enable-features=DnsOverHttps:Fallback/{}/Templates/{}",
+                if dns.strict { "false" } else { "true" },
+                encode_param(&url)
+            ),
+            None => String::new(),
+        },
+        _ => String::new(),
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Custom {
     pub color: ColorCfg,
     pub panel: PanelCfg,
     pub start: StartCfg,
+    pub dns: DnsCfg,
 }
 
 const EASES: [&str; 5] = ["move", "smooth", "gentle", "snappy", "linear"];
@@ -228,6 +330,17 @@ fn web_address(text: &str) -> Option<String> {
 }
 
 impl Custom {
+    /// Settings written before the panel's rows were made larger keep their
+    /// row height of 34 only until this raises it, once.
+    pub fn migrate(&mut self) {
+        if self.panel.sizes_version == 0 {
+            if self.panel.row_height == crate::tabbar::COLUMN_ROW as u16 {
+                self.panel.row_height = 40;
+            }
+            self.panel.sizes_version = 1;
+        }
+    }
+
     /// Brings every value into the range the browser draws with; a text that
     /// is not allowed goes back to its default.
     pub fn clamp(&mut self) {
@@ -236,7 +349,9 @@ impl Custom {
 
         let p = &mut self.panel;
         p.width = p.width.clamp(180, 420);
-        p.row_height = p.row_height.clamp(26, 52);
+        p.row_height = p.row_height.clamp(26, 64);
+        p.text_size = p.text_size.clamp(10, 22);
+        p.icon_size = p.icon_size.clamp(12, 32);
         p.slide_ms = p.slide_ms.min(800);
         if !EASES.contains(&p.ease.as_str()) {
             p.ease = d.panel.ease.clone();
@@ -259,6 +374,15 @@ impl Custom {
         }
         t.row_radius = t.row_radius.min(20);
         t.row_gap = t.row_gap.min(12);
+
+        let n = &mut self.dns;
+        if !["default", "custom", "off"].contains(&n.mode.as_str()) {
+            n.mode = "default".into();
+        }
+        if n.provider != "custom" && !DNS_PROVIDERS.iter().any(|(name, _)| *name == n.provider) {
+            n.provider = "cloudflare".into();
+        }
+        n.custom_url = web_address(&n.custom_url).filter(|u| u.starts_with("https://")).unwrap_or_default();
 
         let s = &mut self.start;
         s.clock_size = s.clock_size.clamp(24, 160);
@@ -289,7 +413,9 @@ impl Custom {
 // ---------- the values the drawing code reads ----------
 
 static PANEL_WIDTH: AtomicI32 = AtomicI32::new(crate::tabbar::COLUMN_W);
-static PANEL_ROW: AtomicI32 = AtomicI32::new(crate::tabbar::COLUMN_ROW);
+static PANEL_ROW: AtomicI32 = AtomicI32::new(40);
+static TEXT_SIZE: AtomicI32 = AtomicI32::new(14);
+static ICON_SIZE: AtomicI32 = AtomicI32::new(18);
 static SLIDE_MS: AtomicU32 = AtomicU32::new(250);
 static EASE: AtomicU8 = AtomicU8::new(0);
 static HOT_EDGE: AtomicI32 = AtomicI32::new(6);
@@ -323,6 +449,8 @@ pub fn set_runtime(custom: &Custom) {
     let p = &custom.panel;
     PANEL_WIDTH.store(p.width as i32, Relaxed);
     PANEL_ROW.store(p.row_height as i32, Relaxed);
+    TEXT_SIZE.store(p.text_size as i32, Relaxed);
+    ICON_SIZE.store(p.icon_size as i32, Relaxed);
     SLIDE_MS.store(p.slide_ms as u32, Relaxed);
     EASE.store(EASES.iter().position(|e| *e == p.ease).unwrap_or(0) as u8, Relaxed);
     HOT_EDGE.store(p.hot_edge as i32, Relaxed);
@@ -350,6 +478,9 @@ pub fn set_runtime(custom: &Custom) {
         *slot = rt;
     }
     THEME_GEN.fetch_add(1, Relaxed);
+    if let Ok(mut slot) = DNS_ARGUMENTS.lock() {
+        *slot = dns_arguments(&custom.dns);
+    }
 }
 
 /// The corner of a tab row.
@@ -484,6 +615,16 @@ pub fn panel_width() -> i32 {
 
 pub fn panel_row() -> i32 {
     PANEL_ROW.load(Relaxed)
+}
+
+/// A tab title's size in the column, in pixels at 100 %.
+pub fn text_size() -> f32 {
+    TEXT_SIZE.load(Relaxed) as f32
+}
+
+/// A site icon's size in the column, in pixels at 100 %.
+pub fn icon_size() -> f32 {
+    ICON_SIZE.load(Relaxed) as f32
 }
 
 pub fn hot_edge() -> i32 {

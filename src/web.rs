@@ -440,7 +440,7 @@ pub fn create_environment(data_dir: &std::path::Path, extensions: bool) -> Resul
     let options = CoreWebView2EnvironmentOptions::default();
     unsafe {
         options.set_are_browser_extensions_enabled(extensions);
-        options.set_additional_browser_arguments(ENGINE_ARGUMENTS.to_string());
+        options.set_additional_browser_arguments(crate::custom::engine_arguments());
     }
     let options: ICoreWebView2EnvironmentOptions = options.into();
     let generation = next_generation();
