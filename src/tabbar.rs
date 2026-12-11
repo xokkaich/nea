@@ -391,6 +391,15 @@ pub fn layout_chrome(
 /// forward, reload, the address pill and the controls) under its tabs.
 /// Without it, all of that is on the tabs' row.
 #[allow(clippy::too_many_arguments)]
+/// What the layout without a column (`collapsed`) gives the page and the
+/// window's buttons: the page's room and the buttons' places. A column shown
+/// over the page leaves both as they are (`app::peek_ui`).
+pub fn hidden_chrome(width: i32, height: i32, m: &Metrics) -> (Rect, Frame) {
+    let edge = m.px(frame::LEAD);
+    let row = 2 * edge + m.px(CONTROL_H);
+    (Rect::new(0, row, width, height.max(row)), Frame::new(Rect::new(0, 0, width, row), edge, m.scale))
+}
+
 pub fn layout_chrome_with(
     tabs: &[TabInfo],
     groups: &[GroupInfo],

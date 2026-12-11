@@ -1616,6 +1616,14 @@ impl App {
             self.settings.show_address_bar,
         );
         if self.autohides() {
+            if self.overlay_peek() {
+                // The column is over the page: the page, and the window's
+                // buttons above it, stay where the hidden layout has them.
+                let (content, frame) = tabbar::hidden_chrome(width, height, &metrics);
+                self.layout.content = content;
+                self.layout.frame.buttons = frame.buttons;
+                self.layout.card = false;
+            }
             // The page's left edge: at the strip where the pointer is seen
             // while the column is hidden, and following the column as it
             // slides (`peek_ui`).
@@ -1743,7 +1751,9 @@ impl App {
         // draws only the chrome. A software target renders each pixel it is
         // bound to, and the ground is most of the window: repaints over a
         // view being made took 10-45 ms.
-        let flat = (hint.is_none() && fills.is_empty() && self.motion.rail() >= 1.0).then(|| {
+        // Not while the column is over the page: it lies inside the page's
+        // room, and GDI would fill it with the ground instead of the column.
+        let flat = (hint.is_none() && fills.is_empty() && self.motion.rail() >= 1.0 && !self.overlay_peek()).then(|| {
             let c = self.layout.content;
             RECT { left: c.left, top: c.top, right: c.right, bottom: c.bottom }
         });
