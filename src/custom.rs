@@ -478,6 +478,53 @@ pub fn theme_ground(region: (i32, i32, u32, u32), whole: (u32, u32), chrome: Rgb
     Some(pixels)
 }
 
+pub fn panel_width() -> i32 {
+    PANEL_WIDTH.load(Relaxed)
+}
+
+pub fn panel_row() -> i32 {
+    PANEL_ROW.load(Relaxed)
+}
+
+pub fn hot_edge() -> i32 {
+    HOT_EDGE.load(Relaxed)
+}
+
+pub fn hide_delay_ms() -> u32 {
+    HIDE_DELAY.load(Relaxed)
+}
+
+pub fn follow_page() -> bool {
+    FOLLOW.load(Relaxed)
+}
+
+pub fn overlay() -> bool {
+    OVERLAY.load(Relaxed)
+}
+
+/// The shell's tint, 0 to 0.30.
+pub fn tint() -> f32 {
+    TINT.load(Relaxed) as f32 / 100.0
+}
+
+/// 0: the slide is off.
+pub fn slide_ms() -> u32 {
+    SLIDE_MS.load(Relaxed)
+}
+
+/// The column's slide: its time and its curve.
+pub fn slide_spec() -> Spec {
+    use crate::anim::{Curve, curves};
+    let curve = match EASE.load(Relaxed) {
+        1 => curves::STANDARD,
+        2 => curves::OUT_STRONG,
+        3 => curves::EASE_OUT,
+        4 => Curve::Linear,
+        _ => curves::MOVE,
+    };
+    Spec { ms: SLIDE_MS.load(Relaxed).max(1), curve }
+}
+
 // ---------- the page's messages ----------
 
 /// The two local pages are the only senders that count.

@@ -1329,7 +1329,7 @@ fn paint_theme_ground(g: &Painter, p: &Paint, width: i32, height: i32) {
         return;
     }
     let shell = p.motion.shell_chrome.unwrap_or(p.palette.chrome);
-    let mut draw = |r: Rect| {
+    let draw = |r: Rect| {
         if r.width() <= 0 || r.height() <= 0 {
             return;
         }
