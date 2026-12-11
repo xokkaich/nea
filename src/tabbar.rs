@@ -1254,7 +1254,13 @@ pub fn paint(g: &Painter, width: i32, height: i32, p: &Paint) {
 
     // The column coming back slides in from the window's edge.
     let dx = -(1.0 - p.motion.rail()) * p.layout.strip.width() as f32;
-    g.offset(dx, 0.0, |g| paint_strip(g, p));
+    if p.motion.fixed_controls {
+        // Only the tab list comes in from the edge; the top bar stays put.
+        g.offset(dx, 0.0, |g| paint_tab_list(g, p));
+        paint_controls(g, p);
+    } else {
+        g.offset(dx, 0.0, |g| paint_strip(g, p));
+    }
 
     // Over the page: the split's divider, and its focus line sliding to
     // the page that has the keyboard (as the tabs' indicator does).
@@ -2105,6 +2111,10 @@ pub struct Motion {
     pub reduced: bool,
     /// The tab held by the pointer in a drag.
     lift: Option<Lift>,
+    /// The top bar (the address, the window's buttons) stays still while the
+    /// column slides in or out: the column is over the page and the bar is
+    /// not part of it (`app::peek_ui`).
+    pub fixed_controls: bool,
 }
 
 /// A tab held by the pointer: it follows the pointer along the list (the
