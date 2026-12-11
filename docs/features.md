@@ -143,7 +143,10 @@ into its range. Changes apply at once and are written to settings.json.
   pointer is at the window's left edge (the strip's width, the delay before it
   hides), the speed of its slide in ms (0 is no slide), the curve (move,
   smooth, gentle, snappy, linear), whether the page's edge follows the column
-  (the page lays itself out at each step; off, it moves at once), the width
+  (the page lays itself out at each step; off, it moves at once), whether the
+  column comes over the page (`custom.panel.overlay`, the default: the page
+  keeps its place and size, and its windows are cut where the column is; off,
+  the column pushes the page aside), the width
   (180 to 420 px) and the tab row's height (26 to 52 px).
 
 ## Status of each feature

@@ -95,12 +95,18 @@ impl App {
         self.place_vault_bar();
         self.refresh_nav();
         self.place_corners();
+        self.apply_peek_clip();
     }
 
     /// The round corners over the pages on screen, on top of their views.
     pub(super) fn place_corners(&mut self) {
         let pages: Vec<windows::Win32::Foundation::RECT> =
-            if self.layout.card && !self.memory.pages_hidden() && !self.locked() && !self.fullscreen.on() {
+            if self.layout.card
+                && !self.memory.pages_hidden()
+                && !self.locked()
+                && !self.fullscreen.on()
+                && !self.overlay_peek()
+            {
                 self.shown_panes().into_iter().map(|(_, r)| r).collect()
             } else {
                 Vec::new()

@@ -270,7 +270,8 @@
     s.appendChild(row("Speed", "How long the panel takes to slide. 0 shows and hides it at once.", range("panel.slide_ms", 0, 800, 10, " ms")));
     s.appendChild(row("Smoothness", "The curve of the slide.", select("panel.ease", [
       ["move", "Nea (default)"], ["smooth", "Smooth"], ["gentle", "Gentle, strong ease-out"], ["snappy", "Snappy"], ["linear", "Linear"]])));
-    s.appendChild(row("Page follows the panel", "Off: the page moves at once instead of gliding (lighter on heavy pages).", customCheck("panel.follow_page")));
+    s.appendChild(row("Panel over the page", "The page and its tabs stay where they are; the panel slides over them. If the panel does not show when you touch the edge, turn this off.", customCheck("panel.overlay")));
+    s.appendChild(row("Page follows the panel", "Only when the panel is not over the page. Off: the page moves at once instead of gliding.", customCheck("panel.follow_page")));
     s.appendChild(heading("Size"));
     s.appendChild(row("Panel width", null, range("panel.width", 180, 420, 4, " px")));
     s.appendChild(row("Tab row height", "Lower is denser.", range("panel.row_height", 26, 52, 1, " px")));

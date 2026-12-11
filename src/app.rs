@@ -218,6 +218,8 @@ struct App {
     peek_away: u8,
     /// The column slides out of sight: it is still in the layout.
     peek_closing: bool,
+    /// Where the page's windows are cut for the column over them (`peek_ui`).
+    peek_clip: i32,
     /// How far the column has come in, 0..1, while it slides (`peek_ui`).
     peek_tween: Option<crate::anim::Tween<f32>>,
     layout: tabbar::Layout,
@@ -625,6 +627,7 @@ pub fn run() -> windows::core::Result<()> {
         peek_away: 0,
         peek_closing: false,
         peek_tween: None,
+        peek_clip: 0,
         layout: Default::default(),
         surface: Default::default(),
         motion: {

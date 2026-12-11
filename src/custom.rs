@@ -54,6 +54,10 @@ pub struct PanelCfg {
     /// The page's edge follows the column as it slides (the page lays itself
     /// out at each step); off, the page moves at once.
     pub follow_page: bool,
+    /// The column comes over the page and the page stays where it is, at its
+    /// size (the page's window is cut where the column is). Off, the column
+    /// pushes the page aside (`follow_page` says how).
+    pub overlay: bool,
 }
 
 impl Default for PanelCfg {
@@ -66,6 +70,7 @@ impl Default for PanelCfg {
             hot_edge: 6,
             hide_delay_ms: 450,
             follow_page: true,
+            overlay: true,
         }
     }
 }
@@ -220,6 +225,7 @@ static EASE: AtomicU8 = AtomicU8::new(0);
 static HOT_EDGE: AtomicI32 = AtomicI32::new(6);
 static HIDE_DELAY: AtomicU32 = AtomicU32::new(450);
 static FOLLOW: AtomicBool = AtomicBool::new(true);
+static OVERLAY: AtomicBool = AtomicBool::new(true);
 static TINT: AtomicU32 = AtomicU32::new(7);
 
 /// Makes the drawing code use these settings. Called at start and whenever
@@ -233,6 +239,7 @@ pub fn set_runtime(custom: &Custom) {
     HOT_EDGE.store(p.hot_edge as i32, Relaxed);
     HIDE_DELAY.store(p.hide_delay_ms as u32, Relaxed);
     FOLLOW.store(p.follow_page, Relaxed);
+    OVERLAY.store(p.overlay, Relaxed);
     TINT.store(custom.color.tint as u32, Relaxed);
 }
 
@@ -254,6 +261,10 @@ pub fn hide_delay_ms() -> u32 {
 
 pub fn follow_page() -> bool {
     FOLLOW.load(Relaxed)
+}
+
+pub fn overlay() -> bool {
+    OVERLAY.load(Relaxed)
 }
 
 /// The shell's tint, 0 to 0.30.

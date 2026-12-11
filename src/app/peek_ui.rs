@@ -9,9 +9,11 @@
 //! is shown: it is not drawn over the page, which a window of its own hides.
 
 use windows::Win32::{
-    Foundation::POINT,
-    Graphics::Gdi::ScreenToClient,
-    UI::WindowsAndMessaging::{GetCursorPos, KillTimer, SetTimer},
+    Foundation::{HWND, POINT, RECT},
+    Graphics::Gdi::{CreateRectRgn, ScreenToClient, SetWindowRgn},
+    UI::WindowsAndMessaging::{
+        GW_CHILD, GW_HWNDNEXT, GetClassNameW, GetCursorPos, GetWindow, GetWindowRect, KillTimer, SetTimer,
+    },
 };
 
 use std::time::Instant;
@@ -45,6 +47,35 @@ impl App {
         crate::frame::px(crate::custom::hot_edge(), self.scale)
     }
 
+    /// The column is shown over the page, which keeps its place and size.
+    pub(super) fn overlay_peek(&self) -> bool {
+        self.autohides() && self.peek && crate::custom::overlay()
+    }
+
+    /// Cuts the page's windows where the column is, so that the column drawn
+    /// in this window shows through them (the page is a window of its own and
+    /// would hide it); with no column over the page, the cut is removed.
+    pub(super) fn apply_peek_clip(&mut self) {
+        let cut = if self.overlay_peek() {
+            (self.layout.strip.right as f32 * self.peek_progress()).round() as i32
+        } else {
+            0
+        };
+        if cut == 0 && self.peek_clip == 0 {
+            return;
+        }
+        self.peek_clip = cut;
+        unsafe {
+            let mut at = GetWindow(self.hwnd, GW_CHILD).ok();
+            while let Some(child) = at {
+                if is_page_host(child) {
+                    clip_left(self.hwnd, child, cut);
+                }
+                at = GetWindow(child, GW_HWNDNEXT).ok();
+            }
+        }
+    }
+
     /// How far the column has come in, 0 (hidden) to 1 (in place).
     fn peek_progress(&self) -> f32 {
         if !self.peek {
@@ -58,6 +89,10 @@ impl App {
     pub(super) fn page_left(&self, shown: i32) -> i32 {
         let edge = self.hot_edge();
         let shown = shown.max(edge);
+        if self.overlay_peek() {
+            // The column is over the page: the page stays where it is.
+            return edge;
+        }
         if !crate::custom::follow_page() && self.peek {
             return shown;
         }
@@ -191,7 +226,9 @@ impl App {
             GetCursorPos(&mut point).is_ok() && ScreenToClient(self.hwnd, &mut point).as_bool()
         };
         let beside = crate::frame::px(KEEP_BESIDE, self.scale);
-        let near = inside && point.x >= 0 && point.x < self.layout.content.left + beside;
+        // The column's right edge: the page's left edge when it pushes the
+        // page, the edge of the part that is over the page when it does not.
+        let near = inside && point.x >= 0 && point.x < self.layout.strip.right.max(self.layout.content.left) + beside;
         if near {
             self.peek_away = 0;
         } else {
@@ -201,6 +238,39 @@ impl App {
             if self.peek_away >= wait {
                 self.peek_stop();
             }
+        }
+    }
+}
+
+/// A window of the engine that holds a page (its class starts with this).
+fn is_page_host(window: HWND) -> bool {
+    let mut name = [0u16; 64];
+    let len = unsafe { GetClassNameW(window, &mut name) };
+    len > 0 && String::from_utf16_lossy(&name[..len as usize]).starts_with("Chrome_WidgetWin")
+}
+
+/// Takes the part of `window` that is left of `cut` (the parent's client x)
+/// out of its shape; 0 gives the whole window back.
+unsafe fn clip_left(parent: HWND, window: HWND, cut: i32) {
+    unsafe {
+        let mut rect = RECT::default();
+        if GetWindowRect(window, &mut rect).is_err() {
+            return;
+        }
+        let mut origin = POINT { x: rect.left, y: rect.top };
+        let _ = ScreenToClient(parent, &mut origin);
+        let (width, height) = (rect.right - rect.left, rect.bottom - rect.top);
+        if width <= 0 || height <= 0 {
+            return;
+        }
+        let local = cut - origin.x;
+        if local <= 0 {
+            SetWindowRgn(window, None, true);
+        } else if local < width {
+            // The system owns the region after this call.
+            SetWindowRgn(window, Some(CreateRectRgn(local, 0, width, height)), true);
+        } else {
+            SetWindowRgn(window, Some(CreateRectRgn(0, 0, 0, 0)), true);
         }
     }
 }
