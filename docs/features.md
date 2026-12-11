@@ -148,7 +148,7 @@ into its range. Changes apply at once and are written to settings.json.
   keeps its place and size, and its windows are cut where the column is; off,
   the column pushes the page aside), the width
   (180 to 420 px) and the tab row's height (26 to 52 px).
-- Side panel theme, `custom.panel.theme` (as in Zen's theme editor): a gradient
+- Theme, `custom.panel.theme` (as in Zen's theme editor; on the Colors tab of the settings page): `scope` is "panel" (the column) or "window" (the whole shell: the top bar and the frame around the page too, which also take the theme's light or dark text). A gradient
   of one to three colors (`colors`, picked on a hue and brightness field with
   dots, or from a row of swatches), its `angle`, the `opacity` of the colors
   over the shell, a `grain`, the text on it (`mode`: auto, light or dark; auto

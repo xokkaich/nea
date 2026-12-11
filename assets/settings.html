@@ -283,9 +283,12 @@
       ["move", "Nea (default)"], ["smooth", "Smooth"], ["gentle", "Gentle, strong ease-out"], ["snappy", "Snappy"], ["linear", "Linear"]])));
     s.appendChild(row("Panel over the page", "The page and its tabs stay where they are; the panel slides over them. If the panel does not show when you touch the edge, turn this off.", customCheck("panel.overlay")));
     s.appendChild(row("Page follows the panel", "Only when the panel is not over the page. Off: the page moves at once instead of gliding.", customCheck("panel.follow_page")));
-    // ----- Theme, as in Zen's editor -----
+    // ----- Theme, as in Zen's editor (on the Colors tab) -----
+    var panelTab = s;
+    s = $("color");
     s.appendChild(heading("Theme"));
-    s.appendChild(row("Color the panel", "A gradient of up to three colors over the window's shell.", customCheck("panel.theme.enabled")));
+    s.appendChild(row("Color the browser", "A gradient of up to three colors over the window's shell.", customCheck("panel.theme.enabled")));
+    s.appendChild(row("Where", "The side panel only, or the whole browser: the top bar and the frame around the page too.", select("panel.theme.scope", [["panel", "Side panel only"], ["window", "Whole browser"]])));
     var box = document.createElement("div"); box.className = "themebox";
     var th = C.panel.theme;
     var sel = 0;
@@ -396,6 +399,7 @@
     s.appendChild(row("Gradient angle", "0 runs up, 90 to the right, 180 down.", range("panel.theme.angle", 0, 359, 1, "\u00b0")));
     s.appendChild(row("Tab corner", "How round a tab row is.", range("panel.theme.row_radius", 0, 20, 1, " px")));
     s.appendChild(row("Space between tabs", null, range("panel.theme.row_gap", 0, 12, 1, " px")));
+    s = panelTab;
 
     s.appendChild(heading("Size"));
     s.appendChild(row("Panel width", null, range("panel.width", 180, 420, 4, " px")));

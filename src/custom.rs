@@ -62,6 +62,9 @@ pub struct PanelTheme {
     pub grain: u8,
     /// The text on it: "auto" (by the colours' brightness), "light" or "dark".
     pub mode: String,
+    /// What the colours cover: "panel" (the column) or "window" (the whole
+    /// shell: the top bar and the frame around the page too).
+    pub scope: String,
     /// The corner of a tab row, in pixels at 100 %.
     pub row_radius: u8,
     /// The space between two tab rows, in pixels at 100 %.
@@ -77,6 +80,7 @@ impl Default for PanelTheme {
             opacity: 70,
             grain: 25,
             mode: "auto".into(),
+            scope: "panel".into(),
             row_radius: 8,
             row_gap: 2,
         }
@@ -250,6 +254,9 @@ impl Custom {
         if !["auto", "light", "dark"].contains(&t.mode.as_str()) {
             t.mode = "auto".into();
         }
+        if !["panel", "window"].contains(&t.scope.as_str()) {
+            t.scope = "panel".into();
+        }
         t.row_radius = t.row_radius.min(20);
         t.row_gap = t.row_gap.min(12);
 
@@ -304,6 +311,8 @@ struct ThemeRt {
     grain: f32,
     /// 0 auto, 1 light, 2 dark.
     mode: u8,
+    /// The colours cover the whole shell, not only the column.
+    window: bool,
 }
 
 static THEME: Mutex<Option<ThemeRt>> = Mutex::new(None);
@@ -335,6 +344,7 @@ pub fn set_runtime(custom: &Custom) {
             "dark" => 2,
             _ => 0,
         },
+        window: t.scope == "window",
     });
     if let Ok(mut slot) = THEME.lock() {
         *slot = rt;
@@ -378,6 +388,18 @@ pub fn panel_palette(base: &Palette) -> Option<Palette> {
     Some(pal)
 }
 
+/// The palette the whole shell is drawn with when the theme covers the
+/// window; `None` for a theme of the column only, or no theme.
+pub fn window_palette(base: &Palette) -> Option<Palette> {
+    let covers = THEME.lock().ok()?.as_ref()?.window;
+    covers.then(|| panel_palette(base)).flatten()
+}
+
+/// Whether the theme covers the whole shell.
+pub fn theme_covers_window() -> bool {
+    THEME.lock().ok().and_then(|t| t.as_ref().map(|t| t.window)).unwrap_or(false)
+}
+
 /// A picture of pixels (premultiplied BGRA).
 pub struct Pixels {
     pub data: Vec<u8>,
@@ -386,7 +408,7 @@ pub struct Pixels {
 }
 
 thread_local! {
-    static GROUND: RefCell<Option<((u32, u32, u32, u32), Rc<Pixels>)>> = RefCell::new(None);
+    static GROUND: RefCell<Vec<((i32, i32, u32, u32, u32, u32, u32, u32), Rc<Pixels>)>> = RefCell::new(Vec::new());
 }
 
 /// A speck of grain, -1 to 1, for the pixel at (x, y): the same every time.
@@ -397,28 +419,34 @@ fn grain_at(x: u32, y: u32) -> f32 {
     (h & 0xFFFF) as f32 / 32_767.5 - 1.0
 }
 
-/// The column's ground, `width` × `height`: the gradient over `chrome`, with
-/// the grain. Kept until the size, the settings or the shell colour change.
-pub fn theme_ground(width: u32, height: u32, chrome: Rgb) -> Option<Rc<Pixels>> {
-    if width == 0 || height == 0 || width > 4096 || height > 4096 {
+/// The ground of `region` (x, y, width, height) of a surface `whole` wide
+/// and high: the gradient, which runs over the whole surface, over `chrome`,
+/// with the grain. Kept until the sizes, the settings or the shell colour
+/// change; a few regions are kept at once (the bands around a page).
+pub fn theme_ground(region: (i32, i32, u32, u32), whole: (u32, u32), chrome: Rgb) -> Option<Rc<Pixels>> {
+    let (x0, y0, width, height) = region;
+    if width == 0 || height == 0 || width > 4096 || height > 4096 || whole.0 == 0 || whole.1 == 0 {
         return None;
     }
     let rt = THEME.lock().ok()?.clone()?;
-    let key = (width, height, THEME_GEN.load(Relaxed), (chrome.0 as u32) << 16 | (chrome.1 as u32) << 8 | chrome.2 as u32);
-    let hit = GROUND.with(|cache| cache.borrow().as_ref().filter(|(k, _)| *k == key).map(|(_, p)| p.clone()));
+    let shell = (chrome.0 as u32) << 16 | (chrome.1 as u32) << 8 | chrome.2 as u32;
+    let key = (x0, y0, width, height, whole.0, whole.1, THEME_GEN.load(Relaxed), shell);
+    let hit = GROUND.with(|cache| cache.borrow().iter().find(|(k, _)| *k == key).map(|(_, p)| p.clone()));
     if hit.is_some() {
         return hit;
     }
     let (w, h) = (width as usize, height as usize);
+    let (whole_w, whole_h) = (whole.0 as f32, whole.1 as f32);
     let mut data = vec![0u8; w * h * 4];
     let (sin, cos) = rt.angle.to_radians().sin_cos();
     let (dx, dy) = (sin, -cos);
-    let half = ((w as f32 * dx).abs() + (h as f32 * dy).abs()) / 2.0;
+    let half = ((whole_w * dx).abs() + (whole_h * dy).abs()) / 2.0;
     let stops = &rt.colors;
     let amplitude = rt.grain * 22.0;
     for y in 0..h {
         for x in 0..w {
-            let along = (x as f32 + 0.5 - w as f32 / 2.0) * dx + (y as f32 + 0.5 - h as f32 / 2.0) * dy;
+            let (sx, sy) = ((x0 + x as i32) as f32 + 0.5, (y0 + y as i32) as f32 + 0.5);
+            let along = (sx - whole_w / 2.0) * dx + (sy - whole_h / 2.0) * dy;
             let t = if half > 0.0 { (along / half * 0.5 + 0.5).clamp(0.0, 1.0) } else { 0.5 };
             let color = if stops.len() == 1 {
                 stops[0]
@@ -428,7 +456,7 @@ pub fn theme_ground(width: u32, height: u32, chrome: Rgb) -> Option<Rc<Pixels>> 
                 stops[i].mix(stops[i + 1], f - i as f32)
             };
             let c = chrome.mix(color, rt.opacity);
-            let speck = if amplitude > 0.0 { grain_at(x as u32, y as u32) * amplitude } else { 0.0 };
+            let speck = if amplitude > 0.0 { grain_at((x0 + x as i32) as u32, (y0 + y as i32) as u32) * amplitude } else { 0.0 };
             let ch = |v: u8| (v as f32 + speck).clamp(0.0, 255.0) as u8;
             let o = (y * w + x) * 4;
             data[o] = ch(c.2);
@@ -438,55 +466,16 @@ pub fn theme_ground(width: u32, height: u32, chrome: Rgb) -> Option<Rc<Pixels>> 
         }
     }
     let pixels = Rc::new(Pixels { data, width, height });
-    GROUND.with(|cache| *cache.borrow_mut() = Some((key, pixels.clone())));
+    GROUND.with(|cache| {
+        let mut cache = cache.borrow_mut();
+        // Pictures of an older setting are never used again.
+        cache.retain(|(k, _)| k.6 == key.6);
+        if cache.len() >= 12 {
+            cache.remove(0);
+        }
+        cache.push((key, pixels.clone()));
+    });
     Some(pixels)
-}
-
-pub fn panel_width() -> i32 {
-    PANEL_WIDTH.load(Relaxed)
-}
-
-pub fn panel_row() -> i32 {
-    PANEL_ROW.load(Relaxed)
-}
-
-pub fn hot_edge() -> i32 {
-    HOT_EDGE.load(Relaxed)
-}
-
-pub fn hide_delay_ms() -> u32 {
-    HIDE_DELAY.load(Relaxed)
-}
-
-pub fn follow_page() -> bool {
-    FOLLOW.load(Relaxed)
-}
-
-pub fn overlay() -> bool {
-    OVERLAY.load(Relaxed)
-}
-
-/// The shell's tint, 0 to 0.30.
-pub fn tint() -> f32 {
-    TINT.load(Relaxed) as f32 / 100.0
-}
-
-/// 0: the slide is off.
-pub fn slide_ms() -> u32 {
-    SLIDE_MS.load(Relaxed)
-}
-
-/// The column's slide: its time and its curve.
-pub fn slide_spec() -> Spec {
-    use crate::anim::{Curve, curves};
-    let curve = match EASE.load(Relaxed) {
-        1 => curves::STANDARD,
-        2 => curves::OUT_STRONG,
-        3 => curves::EASE_OUT,
-        4 => Curve::Linear,
-        _ => curves::MOVE,
-    };
-    Spec { ms: SLIDE_MS.load(Relaxed).max(1), curve }
 }
 
 // ---------- the page's messages ----------

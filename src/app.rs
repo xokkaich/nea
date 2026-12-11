@@ -1705,10 +1705,12 @@ impl App {
         self.motion.set_indicator(fills.iter().find(|(_, c)| *c == self.palette.accent).map(|(r, _)| *r));
         self.motion.fixed_controls = self.overlay_peek() && self.layout.toolbar;
         self.motion.panel_pal = crate::custom::panel_palette(&self.palette);
+        self.motion.shell_chrome = Some(self.palette.chrome);
         let next = self.motion.advance(&self.layout, self.strip_active(), self.hover, loading, now);
         let next = crate::anim::sooner(next, self.spaces_advance(now));
         let tabs_dx = self.paint_slide();
-        let palette = self.palette;
+        // A theme over the whole shell paints every part of it with its colours.
+        let palette = crate::custom::window_palette(&self.palette).unwrap_or(self.palette);
         let mut surface = std::mem::take(&mut self.surface);
         let infos = self.tab_infos();
         let extension_initials = self.extension_initials();
@@ -1824,6 +1826,7 @@ impl App {
         self.motion.set_indicator(fills.iter().find(|(_, c)| *c == self.palette.accent).map(|(r, _)| *r));
         self.motion.fixed_controls = self.overlay_peek() && self.layout.toolbar;
         self.motion.panel_pal = crate::custom::panel_palette(&self.palette);
+        self.motion.shell_chrome = Some(self.palette.chrome);
         let next = self.motion.advance(&self.layout, self.strip_active(), self.hover, loading, now);
         let next = crate::anim::sooner(next, self.spaces_advance(now));
         self.frame_now = Some(now);

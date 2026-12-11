@@ -1254,16 +1254,15 @@ pub fn paint(g: &Painter, width: i32, height: i32, p: &Paint) {
 
     // The column coming back slides in from the window's edge.
     let dx = -(1.0 - p.motion.rail()) * p.layout.strip.width() as f32;
+    paint_theme_ground(g, p, width, height);
     if p.motion.fixed_controls {
         // Only the tab list comes in from the edge; the top bar stays put.
         g.offset(dx, 0.0, |g| {
-            paint_theme_ground(g, p);
             paint_tab_list(g, p)
         });
         paint_controls(g, p);
     } else {
         g.offset(dx, 0.0, |g| {
-            paint_theme_ground(g, p);
             paint_strip(g, p)
         });
     }
@@ -1322,15 +1321,35 @@ pub fn list_rows(layout: &Layout) -> Option<(i32, i32)> {
     })
 }
 
-/// The column's themed ground: a gradient and a grain over the shell
-/// (`custom::PanelTheme`). Nothing while the theme is off.
-fn paint_theme_ground(g: &Painter, p: &Paint) {
-    let strip = p.layout.strip;
-    if p.motion.panel_pal.is_none() || !p.layout.vertical || strip.width() <= 0 || strip.height() <= 0 {
+/// The themed ground (`custom::PanelTheme`): a gradient and a grain over the
+/// shell, on the column and, when the theme covers the window, on the bands
+/// of shell around the page too. Nothing while the theme is off.
+fn paint_theme_ground(g: &Painter, p: &Paint, width: i32, height: i32) {
+    if p.motion.panel_pal.is_none() {
         return;
     }
-    if let Some(ground) = crate::custom::theme_ground(strip.width() as u32, strip.height() as u32, p.palette.chrome) {
-        g.image(&ground.data, ground.width, ground.height, RectF::from(strip), 1.0);
+    let shell = p.motion.shell_chrome.unwrap_or(p.palette.chrome);
+    let mut draw = |r: Rect| {
+        if r.width() <= 0 || r.height() <= 0 {
+            return;
+        }
+        let region = (r.left, r.top, r.width() as u32, r.height() as u32);
+        if let Some(ground) = crate::custom::theme_ground(region, (width.max(1) as u32, height.max(1) as u32), shell) {
+            g.image(&ground.data, ground.width, ground.height, RectF::from(r), 1.0);
+        }
+    };
+    let strip = p.layout.strip;
+    if crate::custom::theme_covers_window() {
+        let c = p.layout.content;
+        draw(Rect::new(0, 0, width, c.top));
+        draw(Rect::new(0, height.min(c.bottom), width, height));
+        draw(Rect::new(0, c.top, c.left, c.bottom.min(height)));
+        draw(Rect::new(c.right.min(width), c.top, width, c.bottom.min(height)));
+        if p.layout.vertical {
+            draw(strip);
+        }
+    } else if p.layout.vertical {
+        draw(strip);
     }
 }
 
@@ -2135,6 +2154,8 @@ pub struct Motion {
     pub fixed_controls: bool,
     /// The palette of the column while its theme is on (`custom::PanelTheme`).
     pub panel_pal: Option<Palette>,
+    /// The shell's colour before the theme, which the ground is mixed over.
+    pub shell_chrome: Option<Rgb>,
 }
 
 /// A tab held by the pointer: it follows the pointer along the list (the
