@@ -13,14 +13,24 @@
 //! brought into its range here, whatever the page sent.
 
 use std::{
+    cell::RefCell,
     fs,
-    sync::atomic::{AtomicBool, AtomicI32, AtomicU8, AtomicU32, Ordering::Relaxed},
+    rc::Rc,
+    sync::{
+        Mutex,
+        atomic::{AtomicBool, AtomicI32, AtomicU8, AtomicU32, Ordering::Relaxed},
+    },
 };
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::{anim::Spec, settings::Settings, storage};
+use crate::{
+    anim::Spec,
+    design::{Palette, Rgb},
+    settings::Settings,
+    storage,
+};
 
 /// The browser-wide look: how much of the accent tints the shell, in percent.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -32,6 +42,44 @@ pub struct ColorCfg {
 impl Default for ColorCfg {
     fn default() -> Self {
         Self { tint: 7 }
+    }
+}
+
+/// The column's look, as in Zen's theme editor: a gradient of one to three
+/// colours over the shell, a grain on it, light or dark text, rounder or
+/// tighter rows.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PanelTheme {
+    pub enabled: bool,
+    /// One to three "#RRGGBB", the gradient's stops.
+    pub colors: Vec<String>,
+    /// The gradient's direction in degrees: 0 runs up, 90 right, 180 down.
+    pub angle: u16,
+    /// How much of the colours shows over the shell, in percent.
+    pub opacity: u8,
+    /// The grain's strength, in percent.
+    pub grain: u8,
+    /// The text on it: "auto" (by the colours' brightness), "light" or "dark".
+    pub mode: String,
+    /// The corner of a tab row, in pixels at 100 %.
+    pub row_radius: u8,
+    /// The space between two tab rows, in pixels at 100 %.
+    pub row_gap: u8,
+}
+
+impl Default for PanelTheme {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            colors: vec!["#7C2D5B".into()],
+            angle: 160,
+            opacity: 70,
+            grain: 25,
+            mode: "auto".into(),
+            row_radius: 8,
+            row_gap: 2,
+        }
     }
 }
 
@@ -58,6 +106,7 @@ pub struct PanelCfg {
     /// size (the page's window is cut where the column is). Off, the column
     /// pushes the page aside (`follow_page` says how).
     pub overlay: bool,
+    pub theme: PanelTheme,
 }
 
 impl Default for PanelCfg {
@@ -71,6 +120,7 @@ impl Default for PanelCfg {
             hide_delay_ms: 450,
             follow_page: true,
             overlay: true,
+            theme: PanelTheme::default(),
         }
     }
 }
@@ -189,6 +239,19 @@ impl Custom {
         }
         p.hot_edge = p.hot_edge.clamp(2, 24);
         p.hide_delay_ms = p.hide_delay_ms.min(3000);
+        let t = &mut p.theme;
+        t.colors = t.colors.iter().map(|c| hex_or_empty(c)).filter(|c| !c.is_empty()).take(3).collect();
+        if t.colors.is_empty() {
+            t.colors = d.panel.theme.colors.clone();
+        }
+        t.angle %= 360;
+        t.opacity = t.opacity.min(100);
+        t.grain = t.grain.min(100);
+        if !["auto", "light", "dark"].contains(&t.mode.as_str()) {
+            t.mode = "auto".into();
+        }
+        t.row_radius = t.row_radius.min(20);
+        t.row_gap = t.row_gap.min(12);
 
         let s = &mut self.start;
         s.clock_size = s.clock_size.clamp(24, 160);
@@ -227,6 +290,23 @@ static HIDE_DELAY: AtomicU32 = AtomicU32::new(450);
 static FOLLOW: AtomicBool = AtomicBool::new(true);
 static OVERLAY: AtomicBool = AtomicBool::new(true);
 static TINT: AtomicU32 = AtomicU32::new(7);
+static ROW_RADIUS: AtomicI32 = AtomicI32::new(8);
+static ROW_GAP: AtomicI32 = AtomicI32::new(2);
+/// Changes with every setting, so a picture made from the old ones is dropped.
+static THEME_GEN: AtomicU32 = AtomicU32::new(0);
+
+/// The column's theme as the drawing code reads it; `None` while it is off.
+#[derive(Clone)]
+struct ThemeRt {
+    colors: Vec<Rgb>,
+    angle: f32,
+    opacity: f32,
+    grain: f32,
+    /// 0 auto, 1 light, 2 dark.
+    mode: u8,
+}
+
+static THEME: Mutex<Option<ThemeRt>> = Mutex::new(None);
 
 /// Makes the drawing code use these settings. Called at start and whenever
 /// the settings change.
@@ -241,6 +321,125 @@ pub fn set_runtime(custom: &Custom) {
     FOLLOW.store(p.follow_page, Relaxed);
     OVERLAY.store(p.overlay, Relaxed);
     TINT.store(custom.color.tint as u32, Relaxed);
+    let t = &p.theme;
+    ROW_RADIUS.store(t.row_radius as i32, Relaxed);
+    ROW_GAP.store(t.row_gap as i32, Relaxed);
+    let colors: Vec<Rgb> = t.colors.iter().filter_map(|c| crate::design::parse_hex(c)).collect();
+    let rt = (t.enabled && !colors.is_empty()).then(|| ThemeRt {
+        colors,
+        angle: t.angle as f32,
+        opacity: t.opacity as f32 / 100.0,
+        grain: t.grain as f32 / 100.0,
+        mode: match t.mode.as_str() {
+            "light" => 1,
+            "dark" => 2,
+            _ => 0,
+        },
+    });
+    if let Ok(mut slot) = THEME.lock() {
+        *slot = rt;
+    }
+    THEME_GEN.fetch_add(1, Relaxed);
+}
+
+/// The corner of a tab row.
+pub fn row_radius() -> f32 {
+    ROW_RADIUS.load(Relaxed) as f32
+}
+
+/// The space between two tab rows.
+pub fn row_gap() -> i32 {
+    ROW_GAP.load(Relaxed)
+}
+
+/// The palette the column's text and rows are drawn with while the theme is
+/// on: light or dark ink by the setting (or by the brightness of the colours
+/// over `base`'s shell), and the rows' steps taken from that ground.
+pub fn panel_palette(base: &Palette) -> Option<Palette> {
+    let rt = THEME.lock().ok()?.clone()?;
+    let n = rt.colors.len() as f32;
+    let sum = rt.colors.iter().fold((0.0f32, 0.0f32, 0.0f32), |a, c| (a.0 + c.0 as f32, a.1 + c.1 as f32, a.2 + c.2 as f32));
+    let average = Rgb((sum.0 / n) as u8, (sum.1 / n) as u8, (sum.2 / n) as u8);
+    let ground = base.chrome.mix(average, rt.opacity);
+    let dark = match rt.mode {
+        1 => false,
+        2 => true,
+        _ => crate::design::luminance(ground) < 0.3,
+    };
+    let mut pal = crate::design::palette_dark(dark);
+    pal.chrome = ground;
+    pal.tab_active = ground.mix(pal.ink, 0.16);
+    pal.tab_hover = ground.mix(pal.ink, 0.09);
+    pal.tab_tile = ground.mix(pal.ink, 0.12);
+    pal.pin_live = ground.mix(pal.ink, 0.22);
+    pal.row_hover = pal.tab_hover;
+    pal.selection = pal.tab_active;
+    pal.line = ground.mix(pal.ink, 0.14);
+    Some(pal)
+}
+
+/// A picture of pixels (premultiplied BGRA).
+pub struct Pixels {
+    pub data: Vec<u8>,
+    pub width: u32,
+    pub height: u32,
+}
+
+thread_local! {
+    static GROUND: RefCell<Option<((u32, u32, u32, u32), Rc<Pixels>)>> = RefCell::new(None);
+}
+
+/// A speck of grain, -1 to 1, for the pixel at (x, y): the same every time.
+fn grain_at(x: u32, y: u32) -> f32 {
+    let mut h = x.wrapping_mul(374_761_393) ^ y.wrapping_mul(668_265_263);
+    h = (h ^ (h >> 13)).wrapping_mul(1_274_126_177);
+    h ^= h >> 16;
+    (h & 0xFFFF) as f32 / 32_767.5 - 1.0
+}
+
+/// The column's ground, `width` × `height`: the gradient over `chrome`, with
+/// the grain. Kept until the size, the settings or the shell colour change.
+pub fn theme_ground(width: u32, height: u32, chrome: Rgb) -> Option<Rc<Pixels>> {
+    if width == 0 || height == 0 || width > 4096 || height > 4096 {
+        return None;
+    }
+    let rt = THEME.lock().ok()?.clone()?;
+    let key = (width, height, THEME_GEN.load(Relaxed), (chrome.0 as u32) << 16 | (chrome.1 as u32) << 8 | chrome.2 as u32);
+    let hit = GROUND.with(|cache| cache.borrow().as_ref().filter(|(k, _)| *k == key).map(|(_, p)| p.clone()));
+    if hit.is_some() {
+        return hit;
+    }
+    let (w, h) = (width as usize, height as usize);
+    let mut data = vec![0u8; w * h * 4];
+    let (sin, cos) = rt.angle.to_radians().sin_cos();
+    let (dx, dy) = (sin, -cos);
+    let half = ((w as f32 * dx).abs() + (h as f32 * dy).abs()) / 2.0;
+    let stops = &rt.colors;
+    let amplitude = rt.grain * 22.0;
+    for y in 0..h {
+        for x in 0..w {
+            let along = (x as f32 + 0.5 - w as f32 / 2.0) * dx + (y as f32 + 0.5 - h as f32 / 2.0) * dy;
+            let t = if half > 0.0 { (along / half * 0.5 + 0.5).clamp(0.0, 1.0) } else { 0.5 };
+            let color = if stops.len() == 1 {
+                stops[0]
+            } else {
+                let f = t * (stops.len() - 1) as f32;
+                let i = (f.floor() as usize).min(stops.len() - 2);
+                stops[i].mix(stops[i + 1], f - i as f32)
+            };
+            let c = chrome.mix(color, rt.opacity);
+            let speck = if amplitude > 0.0 { grain_at(x as u32, y as u32) * amplitude } else { 0.0 };
+            let ch = |v: u8| (v as f32 + speck).clamp(0.0, 255.0) as u8;
+            let o = (y * w + x) * 4;
+            data[o] = ch(c.2);
+            data[o + 1] = ch(c.1);
+            data[o + 2] = ch(c.0);
+            data[o + 3] = 255;
+        }
+    }
+    let pixels = Rc::new(Pixels { data, width, height });
+    GROUND.with(|cache| *cache.borrow_mut() = Some((key, pixels.clone())));
+    Some(pixels)
 }
 
 pub fn panel_width() -> i32 {

@@ -857,7 +857,7 @@ fn layout_vertical(
     } else {
         (m.px(COLUMN_PAD), m.px(crate::custom::panel_row()), m.px(PINNED_TILE_H), m.px(10))
     };
-    let gap = m.px(2);
+    let gap = m.px(crate::custom::row_gap());
 
     let mut items = Vec::with_capacity(tabs.len());
     let (frame, nav, address, start, top, gear_row) = if toolbar {
@@ -1256,10 +1256,16 @@ pub fn paint(g: &Painter, width: i32, height: i32, p: &Paint) {
     let dx = -(1.0 - p.motion.rail()) * p.layout.strip.width() as f32;
     if p.motion.fixed_controls {
         // Only the tab list comes in from the edge; the top bar stays put.
-        g.offset(dx, 0.0, |g| paint_tab_list(g, p));
+        g.offset(dx, 0.0, |g| {
+            paint_theme_ground(g, p);
+            paint_tab_list(g, p)
+        });
         paint_controls(g, p);
     } else {
-        g.offset(dx, 0.0, |g| paint_strip(g, p));
+        g.offset(dx, 0.0, |g| {
+            paint_theme_ground(g, p);
+            paint_strip(g, p)
+        });
     }
 
     // Over the page: the split's divider, and its focus line sliding to
@@ -1316,6 +1322,18 @@ pub fn list_rows(layout: &Layout) -> Option<(i32, i32)> {
     })
 }
 
+/// The column's themed ground: a gradient and a grain over the shell
+/// (`custom::PanelTheme`). Nothing while the theme is off.
+fn paint_theme_ground(g: &Painter, p: &Paint) {
+    let strip = p.layout.strip;
+    if p.motion.panel_pal.is_none() || !p.layout.vertical || strip.width() <= 0 || strip.height() <= 0 {
+        return;
+    }
+    if let Some(ground) = crate::custom::theme_ground(strip.width() as u32, strip.height() as u32, p.palette.chrome) {
+        g.image(&ground.data, ground.width, ground.height, RectF::from(strip), 1.0);
+    }
+}
+
 /// The tab list (split grounds, the live card, the tabs, the group labels
 /// and the + button), slid by `p.tabs_dx` and cut to `tabs_area`. A swipe
 /// draws the neighbour space's list this way too, beside this one.
@@ -1324,9 +1342,9 @@ pub fn paint_tab_list(g: &Painter, p: &Paint) {
 }
 
 fn paint_list(g: &Painter, p: &Paint) {
-    let pal = p.palette;
+    let pal = p.motion.panel_pal.as_ref().unwrap_or(p.palette);
     let px = |v: f32| v * p.scale;
-    let radius = px(size::RADIUS);
+    let radius = px(crate::custom::row_radius());
 
     // A pair in split view reads as one thing: one faint ground under both.
     for &(left, right) in p.pairs {
@@ -2115,6 +2133,8 @@ pub struct Motion {
     /// column slides in or out: the column is over the page and the bar is
     /// not part of it (`app::peek_ui`).
     pub fixed_controls: bool,
+    /// The palette of the column while its theme is on (`custom::PanelTheme`).
+    pub panel_pal: Option<Palette>,
 }
 
 /// A tab held by the pointer: it follows the pointer along the list (the

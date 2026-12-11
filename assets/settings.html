@@ -49,6 +49,17 @@
   .add { display: flex; gap: 8px; margin: 8px 0; flex-wrap: wrap; }
   .add input { flex: 1; min-width: 120px; width: auto; }
   .note { color: var(--muted); font-size: 12px; margin-top: 18px; }
+  .pad { position: relative; width: 100%; height: 150px; border-radius: 10px; overflow: hidden; cursor: crosshair; touch-action: none; border: 1px solid var(--line); }
+  .pad canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .dot { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 1px 6px rgba(0,0,0,.5); cursor: grab; }
+  .dot.sel { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .swatches { display: flex; gap: 8px; flex-wrap: wrap; }
+  .sw { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--line); cursor: pointer; padding: 0; }
+  .seg { display: flex; gap: 4px; }
+  .seg button { font: inherit; width: 40px; height: 30px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 8px; cursor: pointer; }
+  .seg button.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  .themebox { padding: 12px 14px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px; }
+  .preview { height: 54px; border-radius: 10px; border: 1px solid var(--line); margin: 10px 0 2px; }
   .bad { display: none; padding: 10px 14px; border: 1px solid #c0392b; border-radius: 10px; margin-bottom: 12px; }
 </style>
 </head>
@@ -272,6 +283,120 @@
       ["move", "Nea (default)"], ["smooth", "Smooth"], ["gentle", "Gentle, strong ease-out"], ["snappy", "Snappy"], ["linear", "Linear"]])));
     s.appendChild(row("Panel over the page", "The page and its tabs stay where they are; the panel slides over them. If the panel does not show when you touch the edge, turn this off.", customCheck("panel.overlay")));
     s.appendChild(row("Page follows the panel", "Only when the panel is not over the page. Off: the page moves at once instead of gliding.", customCheck("panel.follow_page")));
+    // ----- Theme, as in Zen's editor -----
+    s.appendChild(heading("Theme"));
+    s.appendChild(row("Color the panel", "A gradient of up to three colors over the window's shell.", customCheck("panel.theme.enabled")));
+    var box = document.createElement("div"); box.className = "themebox";
+    var th = C.panel.theme;
+    var sel = 0;
+    function hsl2hex(h, sat, l) {
+      var a = sat * Math.min(l, 1 - l);
+      var f = function (n) { var k = (n + h / 30) % 12; var v = l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); return Math.round(255 * v).toString(16).padStart(2, "0"); };
+      return "#" + f(0) + f(8) + f(4);
+    }
+    function hex2hsl(hex) {
+      var n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+      var mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn, h = 0;
+      if (d) { h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; if (h < 0) h += 360; }
+      var sat = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
+      return { h: h, s: sat, l: l };
+    }
+    var SAT = 0.62;
+    var pad = document.createElement("div"); pad.className = "pad";
+    var cv = document.createElement("canvas"); pad.appendChild(cv);
+    function drawPad() {
+      var w = pad.clientWidth || 600, h = pad.clientHeight || 150;
+      cv.width = w; cv.height = h;
+      var x = cv.getContext("2d");
+      for (var i = 0; i < w; i += 1) {
+        var gr = x.createLinearGradient(0, 0, 0, h);
+        gr.addColorStop(0, hsl2hex(i / w * 360, SAT, 0.78));
+        gr.addColorStop(1, hsl2hex(i / w * 360, SAT, 0.22));
+        x.fillStyle = gr; x.fillRect(i, 0, 1, h);
+      }
+      x.fillStyle = "rgba(0,0,0,.45)"; x.fillRect(0, 0, w, h);
+      x.fillStyle = "rgba(255,255,255,.35)";
+      for (var gx = 8; gx < w; gx += 14) for (var gy = 8; gy < h; gy += 14) x.fillRect(gx, gy, 2, 2);
+    }
+    function place() {
+      pad.querySelectorAll(".dot").forEach(function (d) { d.remove(); });
+      th.colors.forEach(function (hex, i) {
+        var hsl = hex2hsl(hex);
+        var d = document.createElement("div"); d.className = "dot" + (i === sel ? " sel" : "");
+        d.style.background = hex;
+        d.style.left = (hsl.h / 360 * 100) + "%";
+        d.style.top = ((0.78 - hsl.l) / 0.56 * 100) + "%";
+        d.addEventListener("pointerdown", function (e) { sel = i; place(); e.stopPropagation(); drag(e); });
+        pad.appendChild(d);
+      });
+      preview();
+    }
+    function setColor(i, hex) { th.colors[i] = hex; sendCustom("panel.theme.colors", th.colors.slice(), 80); place(); }
+    function fromPointer(e) {
+      var r = pad.getBoundingClientRect();
+      var fx = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+      var fy = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
+      setColor(sel, hsl2hex(fx * 360, SAT, 0.78 - fy * 0.56));
+    }
+    function drag(e) {
+      fromPointer(e);
+      var move = function (ev) { fromPointer(ev); };
+      var up = function () { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
+      window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
+    }
+    pad.addEventListener("pointerdown", drag);
+    box.appendChild(pad);
+
+    var bar = document.createElement("div"); bar.className = "add";
+    bar.appendChild(button("+ Add color", function () {
+      if (th.colors.length >= 3) return;
+      var h = hex2hsl(th.colors[th.colors.length - 1]);
+      th.colors.push(hsl2hex((h.h + 60) % 360, SAT, 0.5)); sel = th.colors.length - 1;
+      sendCustom("panel.theme.colors", th.colors.slice()); place();
+    }));
+    bar.appendChild(button("\u2212 Remove color", function () {
+      if (th.colors.length <= 1) return;
+      th.colors.splice(sel, 1); sel = Math.max(0, sel - 1);
+      sendCustom("panel.theme.colors", th.colors.slice()); place();
+    }));
+    box.appendChild(bar);
+
+    var sw = document.createElement("div"); sw.className = "swatches";
+    ["#EFE7E1", "#F4A0BE", "#A86FA3", "#EE5E6C", "#FA8A57", "#F6D75C", "#3CD58C", "#6AB6DC", "#5E6385"].forEach(function (hex) {
+      var b = document.createElement("button"); b.className = "sw"; b.style.background = hex; b.title = hex;
+      b.addEventListener("click", function () { setColor(sel, hex); });
+      sw.appendChild(b);
+    });
+    box.appendChild(sw);
+    var pv = document.createElement("div"); pv.className = "preview"; box.appendChild(pv);
+    function preview() {
+      var stops = th.colors.length === 1 ? [th.colors[0], th.colors[0]] : th.colors;
+      var shell = NEA.dark ? "#1a1f2b" : "#eef0f4";
+      pv.style.background = "linear-gradient(" + th.angle + "deg, " + stops.join(", ") + ")";
+      pv.style.opacity = String(0.25 + th.opacity / 100 * 0.75);
+      pv.style.backgroundColor = shell;
+    }
+    s.appendChild(box);
+    setTimeout(function () { drawPad(); place(); }, 0);
+    window.addEventListener("resize", function () { drawPad(); place(); });
+
+    var modes = document.createElement("div"); modes.className = "seg";
+    [["auto", "\u2728", "Auto"], ["light", "\u2600", "Light"], ["dark", "\u263E", "Dark"]].forEach(function (m) {
+      var b = document.createElement("button"); b.textContent = m[1]; b.title = m[2];
+      if (th.mode === m[0]) b.className = "on";
+      b.addEventListener("click", function () {
+        modes.querySelectorAll("button").forEach(function (x) { x.className = ""; }); b.className = "on";
+        th.mode = m[0]; sendCustom("panel.theme.mode", m[0]);
+      });
+      modes.appendChild(b);
+    });
+    s.appendChild(row("Text on the panel", "Auto picks light or dark text from the colors.", [modes]));
+    s.appendChild(row("Opacity", "How much of the colors shows over the shell.", range("panel.theme.opacity", 0, 100, 1, " %")));
+    s.appendChild(row("Grain", "Fine texture on the colors.", range("panel.theme.grain", 0, 100, 1, " %")));
+    s.appendChild(row("Gradient angle", "0 runs up, 90 to the right, 180 down.", range("panel.theme.angle", 0, 359, 1, "\u00b0")));
+    s.appendChild(row("Tab corner", "How round a tab row is.", range("panel.theme.row_radius", 0, 20, 1, " px")));
+    s.appendChild(row("Space between tabs", null, range("panel.theme.row_gap", 0, 12, 1, " px")));
+
     s.appendChild(heading("Size"));
     s.appendChild(row("Panel width", null, range("panel.width", 180, 420, 4, " px")));
     s.appendChild(row("Tab row height", "Lower is denser.", range("panel.row_height", 26, 52, 1, " px")));

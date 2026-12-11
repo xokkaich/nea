@@ -256,6 +256,11 @@ pub fn palette(theme: Theme) -> Palette {
     with_accent(if dark { DARK } else { LIGHT })
 }
 
+/// The light or the dark palette, with the person's accent.
+pub fn palette_dark(dark: bool) -> Palette {
+    with_accent(if dark { DARK } else { LIGHT })
+}
+
 /// The person's accent (Settings: `accent_color`) as `0x01RRGGBB`; 0 is none.
 /// A process-wide value: every window of the process draws with it, and
 /// `palette` stays a function of the theme alone.
@@ -279,7 +284,7 @@ pub fn set_accent(text: &str) {
 }
 
 /// Relative luminance, 0 (black) to 1 (white), of an sRGB colour.
-fn luminance(c: Rgb) -> f32 {
+pub fn luminance(c: Rgb) -> f32 {
     let lin = |v: u8| {
         let v = v as f32 / 255.0;
         if v <= 0.03928 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }

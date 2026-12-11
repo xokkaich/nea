@@ -1704,6 +1704,7 @@ impl App {
         let fills = self.split_fills();
         self.motion.set_indicator(fills.iter().find(|(_, c)| *c == self.palette.accent).map(|(r, _)| *r));
         self.motion.fixed_controls = self.overlay_peek() && self.layout.toolbar;
+        self.motion.panel_pal = crate::custom::panel_palette(&self.palette);
         let next = self.motion.advance(&self.layout, self.strip_active(), self.hover, loading, now);
         let next = crate::anim::sooner(next, self.spaces_advance(now));
         let tabs_dx = self.paint_slide();
@@ -1822,6 +1823,7 @@ impl App {
         let fills = self.split_fills();
         self.motion.set_indicator(fills.iter().find(|(_, c)| *c == self.palette.accent).map(|(r, _)| *r));
         self.motion.fixed_controls = self.overlay_peek() && self.layout.toolbar;
+        self.motion.panel_pal = crate::custom::panel_palette(&self.palette);
         let next = self.motion.advance(&self.layout, self.strip_active(), self.hover, loading, now);
         let next = crate::anim::sooner(next, self.spaces_advance(now));
         self.frame_now = Some(now);
