@@ -131,7 +131,9 @@ local pages in the `newtab` folder are listened to, and every value is brought
 into its range. Changes apply at once and are written to settings.json.
 
 - `new_tab_page` (true/false): the new tab button and shortcut open the new
-  tab page instead of the field. The default is `false`.
+  tab page instead of the search window (the field over the page, with the
+  open tabs and the history). The default is `false`; settings written before
+  `custom.version` 1 are set to `false` once (`custom::migrate_settings`).
 - Colors: `accent_color` ("#RRGGBB"; empty keeps the built-in ink) and
   `custom.color.tint` (0 to 30 %, how much the accent tints the shell).
 - Start screen, `custom.start`: clock (12 or 24 hours, size), date, greeting

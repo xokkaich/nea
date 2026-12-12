@@ -310,6 +310,9 @@ pub struct Custom {
     /// "auto" (Windows' display language), "en" or "ru": the language of
     /// Nea's text and of the pages of Nea+ (`lang`).
     pub language: String,
+    /// 0 for settings written before the version was kept (`migrate_settings`).
+    #[serde(default = "no_version")]
+    pub version: u8,
 }
 
 impl Default for Custom {
@@ -320,7 +323,19 @@ impl Default for Custom {
             start: StartCfg::default(),
             dns: DnsCfg::default(),
             language: "auto".into(),
+            version: 1,
         }
+    }
+}
+
+/// Changes to settings written by an older Nea+, made once when they are read.
+/// Version 1: a new tab opens the search window (the field, over the page, with
+/// the open tabs and the history), not a tab with the start page.
+pub fn migrate_settings(settings: &mut Settings) {
+    settings.custom.migrate();
+    if settings.custom.version < 1 {
+        settings.new_tab_page = false;
+        settings.custom.version = 1;
     }
 }
 
