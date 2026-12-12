@@ -382,7 +382,7 @@ fn text_of(hwnd: HWND) -> String {
 
 fn set_text(hwnd: HWND, text: &str) {
     unsafe {
-        let _ = SetWindowTextW(hwnd, &wide(text));
+        let _ = SetWindowTextW(hwnd, &wide(&crate::lang::tr(text)));
     }
 }
 
@@ -859,7 +859,7 @@ impl Specs {
         look: Look,
     ) {
         let page = self.page;
-        self.list.push(Spec { class, text: text.to_string(), style, ex, rect, id, kind, look, page });
+        self.list.push(Spec { class, text: crate::lang::tr(text).into_owned(), style, ex, rect, id, kind, look, page });
     }
 
     fn text(&mut self, text: &str, rect: (i32, i32, i32, i32), id: i32, style: u32, look: Look) {

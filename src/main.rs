@@ -35,6 +35,7 @@ mod image;
 mod inject;
 mod installer;
 mod journal;
+mod lang;
 mod legacy;
 mod link_click;
 mod lock_screen;

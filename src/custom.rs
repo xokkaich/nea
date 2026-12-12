@@ -300,13 +300,28 @@ fn dns_arguments(dns: &DnsCfg) -> String {
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Custom {
     pub color: ColorCfg,
     pub panel: PanelCfg,
     pub start: StartCfg,
     pub dns: DnsCfg,
+    /// "auto" (Windows' display language), "en" or "ru": the language of
+    /// Nea's text and of the pages of Nea+ (`lang`).
+    pub language: String,
+}
+
+impl Default for Custom {
+    fn default() -> Self {
+        Self {
+            color: ColorCfg::default(),
+            panel: PanelCfg::default(),
+            start: StartCfg::default(),
+            dns: DnsCfg::default(),
+            language: "auto".into(),
+        }
+    }
 }
 
 const EASES: [&str; 5] = ["move", "smooth", "gentle", "snappy", "linear"];
@@ -375,6 +390,9 @@ impl Custom {
         t.row_radius = t.row_radius.min(20);
         t.row_gap = t.row_gap.min(12);
 
+        if !["auto", "en", "ru"].contains(&self.language.as_str()) {
+            self.language = "auto".into();
+        }
         let n = &mut self.dns;
         if !["default", "custom", "off"].contains(&n.mode.as_str()) {
             n.mode = "default".into();
@@ -478,6 +496,7 @@ pub fn set_runtime(custom: &Custom) {
         *slot = rt;
     }
     THEME_GEN.fetch_add(1, Relaxed);
+    crate::lang::set(&custom.language);
     if let Ok(mut slot) = DNS_ARGUMENTS.lock() {
         *slot = dns_arguments(&custom.dns);
     }

@@ -110,6 +110,14 @@ impl App {
                 self.peek_tween = None;
             }
         }
+        if crate::custom::overlay() {
+            // The column is over the page: the layout, the page's size and the
+            // top bar do not change with the slide, so a frame is only the cut
+            // of the page's windows (which repaints the part it uncovers). The
+            // column's own motion is painted by the frame loop of `Motion`.
+            self.apply_peek_clip();
+            return;
+        }
         self.lay_out();
         self.show_active();
         self.place_omnibar();

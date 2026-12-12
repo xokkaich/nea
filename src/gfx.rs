@@ -183,6 +183,8 @@ const MEASURE_WIDTH: f32 = 100_000.0;
 /// How wide `text` is in `font`, in pixels, without a target to draw on
 /// (to size a window before drawing it).
 pub fn measure(text: &str, font: Font) -> f32 {
+    let text = crate::lang::tr(text);
+    let text: &str = &text;
     let Some(shared) = shared() else { return 0.0 };
     let Some((format, _)) = shared.format(font) else { return 0.0 };
     let wide: Vec<u16> = text.encode_utf16().collect();
@@ -773,6 +775,8 @@ impl Painter<'_> {
 
     /// How wide `text` is in `font`, in pixels.
     pub fn measure(&self, text: &str, font: Font) -> f32 {
+        let text = crate::lang::tr(text);
+        let text: &str = &text;
         let Some((format, _)) = self.shared.format(font) else { return 0.0 };
         let wide: Vec<u16> = text.encode_utf16().collect();
         unsafe {
@@ -838,6 +842,8 @@ impl Painter<'_> {
     /// One line of text in `rect`, centred vertically, cut with an
     /// ellipsis when it does not fit.
     pub fn text(&self, text: &str, rect: RectF, font: Font, color: impl Into<Color>) {
+        let text = crate::lang::tr(text);
+        let text: &str = &text;
         if text.is_empty() || rect.width() <= 0.0 || !self.visible(rect) {
             return;
         }

@@ -59,6 +59,7 @@ impl App {
             || settings.sidebar_autohide != self.settings.sidebar_autohide
             || settings.new_tab_page != self.settings.new_tab_page
             || settings.search_url != self.settings.search_url;
+        let lang_changed = settings.custom.language != self.settings.custom.language;
         let color_changed = settings.custom.color != self.settings.custom.color;
         let panel_changed = settings.custom.panel != self.settings.custom.panel;
         let theme_changed =
@@ -106,7 +107,7 @@ impl App {
         if autohide_changed {
             self.peek_reset();
         }
-        if split_changed || bar_changed || autohide_changed || panel_changed {
+        if split_changed || bar_changed || autohide_changed || panel_changed || lang_changed {
             self.relayout();
         }
         self.invalidate();

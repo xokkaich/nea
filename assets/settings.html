@@ -91,6 +91,154 @@
 (function () {
   "use strict";
   var NEA = window.NEA || {};
+  var RU = {
+ "Nea+ settings": "Настройки Nea+",
+ "Changes apply at once and are kept in settings.json. Open a new tab to see the start page.": "Изменения применяются сразу и сохраняются в settings.json. Откройте новую вкладку, чтобы увидеть начальную страницу.",
+ "This page cannot reach the browser: open it from Nea.": "Эта страница не может связаться с браузером: откройте её из Nea.",
+ "Colors": "Цвета",
+ "Start screen": "Начальный экран",
+ "Side panel": "Боковая панель",
+ "Privacy": "Конфиденциальность",
+ "Open this page again with the gear on the new tab page, or the address of this file.": "Эту страницу можно открыть снова шестерёнкой на странице новой вкладки или по адресу этого файла.",
+ "Language": "Язык",
+ "Auto (as in Windows)": "Авто (как в Windows)",
+ "English": "English",
+ "Русский": "Русский",
+ "Browser": "Браузер",
+ "Accent color": "Цвет акцента",
+ "The loading ring, focus, check boxes and the tint of the shell.": "Кольцо загрузки, фокус, флажки и оттенок оболочки.",
+ "Default": "По умолчанию",
+ "Shell tint": "Оттенок оболочки",
+ "How much of the accent colors the window around the page.": "Насколько акцент окрашивает окно вокруг страницы.",
+ "Reset": "Сбросить",
+ "Back to the defaults of this page.": "Вернуть значения по умолчанию.",
+ "colors": "цвета",
+ "start screen": "начальный экран",
+ "side panel": "боковую панель",
+ "Theme": "Тема",
+ "Color the browser": "Раскрасить браузер",
+ "A gradient of up to three colors over the window's shell.": "Градиент из одного–трёх цветов поверх оболочки окна.",
+ "Where": "Где",
+ "The side panel only, or the whole browser: the top bar and the frame around the page too.": "Только боковая панель или весь браузер: верхняя строка и рамка вокруг страницы тоже.",
+ "Side panel only": "Только боковая панель",
+ "Whole browser": "Весь браузер",
+ "+ Add color": "+ Добавить цвет",
+ "− Remove color": "− Убрать цвет",
+ "Text on the panel": "Текст на панели",
+ "Auto picks light or dark text from the colors.": "Авто выбирает светлый или тёмный текст по цветам.",
+ "Auto": "Авто",
+ "Light": "Светлая",
+ "Dark": "Тёмная",
+ "Opacity": "Интенсивность",
+ "How much of the colors shows over the shell.": "Насколько цвета проступают поверх оболочки.",
+ "Grain": "Зерно",
+ "Fine texture on the colors.": "Мелкая текстура поверх цветов.",
+ "Gradient angle": "Угол градиента",
+ "0 runs up, 90 to the right, 180 down.": "0 — вверх, 90 — вправо, 180 — вниз.",
+ "Tab corner": "Скругление вкладок",
+ "How round a tab row is.": "Насколько закруглена строка вкладки.",
+ "Space between tabs": "Расстояние между вкладками",
+ "Page": "Страница",
+ "New tab opens this page": "Новая вкладка открывает эту страницу",
+ "Off: a new tab opens the field, as in Nea.": "Выключено: новая вкладка открывает поле ввода, как в Nea.",
+ "Font": "Шрифт",
+ "System": "Системный",
+ "Serif": "С засечками",
+ "Monospace": "Моноширинный",
+ "Rounded": "Скруглённый",
+ "Text size": "Размер текста",
+ "Background color": "Цвет фона",
+ "Empty follows the theme.": "Пусто — по теме.",
+ "Background picture": "Фоновая картинка",
+ "Scaled to 1920 px and kept in the data folder.": "Уменьшается до 1920 px и хранится в папке данных.",
+ "Choose…": "Выбрать…",
+ "Remove": "Убрать",
+ "Frosted glass cards": "Карточки из матового стекла",
+ "Accent of this page": "Акцент этой страницы",
+ "Empty uses the browser's accent.": "Пусто — акцент браузера.",
+ "Widgets": "Виджеты",
+ "Clock": "Часы",
+ "24-hour clock": "24-часовой формат",
+ "Clock size": "Размер часов",
+ "Date": "Дата",
+ "Greeting": "Приветствие",
+ "Shown when a name is set.": "Показывается, когда задано имя.",
+ "Your name": "Ваше имя",
+ "Name": "Имя",
+ "Search field": "Поле поиска",
+ "Search field width": "Ширина поля поиска",
+ "Notes": "Заметки",
+ "A text box that keeps what you write.": "Текстовое поле, которое сохраняет написанное.",
+ "Sites": "Сайты",
+ "Site size": "Размер сайтов",
+ "Sites on the page": "Сайты на странице",
+ "Add site": "Добавить сайт",
+ "Behavior": "Поведение",
+ "Hide the panel until the pointer is at the left edge": "Скрывать панель, пока указатель не у левого края",
+ "Like Zen's compact mode. Needs tabs on the side.": "Как компактный режим в Zen. Нужны вкладки сбоку.",
+ "Strip that shows the panel": "Полоска, показывающая панель",
+ "The width of the edge that reacts to the pointer.": "Ширина края, который реагирует на указатель.",
+ "Delay before it hides": "Задержка перед скрытием",
+ "How long the pointer must be away.": "Как долго указатель должен быть вдали.",
+ "Animation": "Анимация",
+ "Speed": "Скорость",
+ "How long the panel takes to slide. 0 shows and hides it at once.": "Сколько времени панель выезжает. 0 — показывать и скрывать сразу.",
+ "Smoothness": "Плавность",
+ "The curve of the slide.": "Кривая движения.",
+ "Nea (default)": "Nea (по умолчанию)",
+ "Smooth": "Плавно",
+ "Gentle, strong ease-out": "Мягко, сильное замедление",
+ "Snappy": "Резко",
+ "Linear": "Линейно",
+ "Panel over the page": "Панель поверх страницы",
+ "The page and its tabs stay where they are; the panel slides over them. If the panel does not show when you touch the edge, turn this off.": "Страница и её вкладки остаются на месте, панель выезжает поверх них. Если панель не появляется у края, выключите этот параметр.",
+ "Page follows the panel": "Страница следует за панелью",
+ "Only when the panel is not over the page. Off: the page moves at once instead of gliding.": "Только когда панель не поверх страницы. Выключено: страница сдвигается сразу, а не плавно.",
+ "Size": "Размеры",
+ "Panel width": "Ширина панели",
+ "Tab row height": "Высота строки вкладки",
+ "Lower is denser.": "Меньше значение — плотнее.",
+ "Tab title size": "Размер названия вкладки",
+ "Site icon size": "Размер значка сайта",
+ "DNS over HTTPS": "DNS через HTTPS",
+ "The domain name system looks up the address of a site. Over HTTPS the lookup is encrypted, so your internet provider or others on the network cannot easily see which sites you are about to visit.": "Система доменных имён находит адрес сайта. Через HTTPS запрос шифруется, поэтому ваш интернет-провайдер и другие участники сети не видят, какие сайты вы собираетесь посетить.",
+ "DNS over HTTPS uses": "DNS через HTTPS использует",
+ "a custom provider": "своего провайдера",
+ "a provider": "провайдера",
+ "DNS over HTTPS is off: lookups go to your system's resolver.": "DNS через HTTPS отключён: запросы идут в системный резолвер.",
+ "DNS over HTTPS is left to the engine's default: it is used where your DNS provider supports it.": "DNS через HTTPS оставлен на выбор движка: он используется там, где его поддерживает ваш DNS-провайдер.",
+ "Use the engine's secure DNS in regions where it is available.": "Использовать защищённый DNS движка в регионах, где он доступен.",
+ "Personal": "Персональный",
+ "Always use secure DNS, with control over the provider and the fall-back behaviour.": "Всегда использовать защищённый DNS с выбором провайдера и поведения при сбое.",
+ "Off": "Отключён",
+ "Use your system's DNS resolver.": "Использовать DNS-резолвер системы.",
+ "Always warn if secure DNS is unavailable (never fall back to the system's resolver)": "Всегда предупреждать, если защищённый DNS недоступен (не переключаться на системный резолвер)",
+ "Choose provider:": "Выбрать провайдера:",
+ "Cloudflare (default)": "Cloudflare (по умолчанию)",
+ "Custom…": "Свой…",
+ "A change takes effect the next time Nea is started.": "Изменение вступит в силу при следующем запуске Nea.",
+ "Check that it works (opens Cloudflare's test page)": "Проверить, что работает (откроется тестовая страница Cloudflare)",
+ " The page says “Using DNS over HTTPS (DoH): Yes” when it is on.": " Если включено, страница пишет «Using DNS over HTTPS (DoH): Yes».",
+ "ms": "мс",
+ "Search or enter address": "Поиск или адрес",
+ "Good night": "Доброй ночи",
+ "Good morning": "Доброе утро",
+ "Good afternoon": "Добрый день",
+ "Good evening": "Добрый вечер"
+};
+  var LANG = NEA.lang === "ru" ? "ru" : "en";
+  function tr(text) { return LANG === "ru" && Object.prototype.hasOwnProperty.call(RU, text) ? RU[text] : text; }
+  document.documentElement.lang = LANG;
+  // The static text of the page.
+  (function () {
+    var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    var node;
+    while ((node = walker.nextNode())) {
+      var key = node.nodeValue.trim();
+      if (key && RU[key] && node.parentNode.tagName !== "SCRIPT") node.nodeValue = node.nodeValue.replace(key, tr(key));
+    }
+    document.title = tr(document.title);
+  })();
   var C = JSON.parse(JSON.stringify(NEA.custom || {}));
   var B = JSON.parse(JSON.stringify(NEA.browser || {}));
   var D = NEA.defaults || {};
@@ -129,20 +277,20 @@
   function row(title, desc, control, unit) {
     var r = document.createElement("div"); r.className = "row";
     var t = document.createElement("div"); t.className = "t";
-    var a = document.createElement("div"); a.textContent = title; t.appendChild(a);
-    if (desc) { var d = document.createElement("div"); d.className = "d"; d.textContent = desc; t.appendChild(d); }
+    var a = document.createElement("div"); a.textContent = tr(title); t.appendChild(a);
+    if (desc) { var d = document.createElement("div"); d.className = "d"; d.textContent = tr(desc); t.appendChild(d); }
     var c = document.createElement("div"); c.className = "ctl";
     [].concat(control).forEach(function (x) { c.appendChild(x); });
     r.append(t, c);
     return r;
   }
-  function heading(text) { var h = document.createElement("h2"); h.textContent = text; return h; }
+  function heading(text) { var h = document.createElement("h2"); h.textContent = tr(text); return h; }
 
   function range(path, min, max, step, unit) {
     var input = document.createElement("input"); input.type = "range";
     input.min = min; input.max = max; input.step = step || 1; input.value = get(C, path);
     var val = document.createElement("span"); val.className = "val";
-    var show = function () { val.textContent = input.value + (unit || ""); };
+    var show = function () { val.textContent = input.value + (unit === " ms" ? " " + tr("ms") : (unit || "")); };
     show();
     input.addEventListener("input", function () { show(); sendCustom(path, Number(input.value), 60); });
     return [input, val];
@@ -156,7 +304,7 @@
   function select(path, options) {
     var s = document.createElement("select");
     options.forEach(function (o) {
-      var e = document.createElement("option"); e.value = o[0]; e.textContent = o[1]; s.appendChild(e);
+      var e = document.createElement("option"); e.value = o[0]; e.textContent = tr(o[1]); s.appendChild(e);
     });
     s.value = get(C, path);
     s.addEventListener("change", function () { sendCustom(path, s.value); });
@@ -165,27 +313,43 @@
   function colorPick(getter, setter, clear) {
     var input = document.createElement("input"); input.type = "color"; input.value = getter() || "#000000";
     input.addEventListener("input", function () { setter(input.value); });
-    var b = document.createElement("button"); b.className = "b"; b.textContent = "Default";
+    var b = document.createElement("button"); b.className = "b"; b.textContent = tr("Default");
     b.addEventListener("click", function () { clear(); input.value = getter() || "#000000"; });
     return [input, b];
   }
   function textField(path, placeholder, max) {
     var i = document.createElement("input"); i.type = "text"; i.value = get(C, path) || ""; i.maxLength = max || 30;
-    if (placeholder) i.placeholder = placeholder;
+    if (placeholder) i.placeholder = tr(placeholder);
     i.addEventListener("input", function () { sendCustom(path, i.value.trim(), 250); });
     return [i];
   }
   function button(text, fn, primary) {
-    var b = document.createElement("button"); b.className = "b" + (primary ? " go" : ""); b.textContent = text;
+    var b = document.createElement("button"); b.className = "b" + (primary ? " go" : ""); b.textContent = tr(text);
     b.addEventListener("click", fn); return b;
   }
   function resetRow(what, label) {
-    return row("Reset " + label, "Back to the defaults of this page.", [button("Reset", function () {
+    return row(tr("Reset") + " " + tr(label), "Back to the defaults of this page.", [button("Reset", function () {
       post({ nea: "custom", reset: what });
       if (what === "color") post({ nea: "custom", patch: { accent_color: "" } });
       setTimeout(function () { location.reload(); }, 300);
     })]);
   }
+
+  // ----- Language -----
+  (function () {
+    var holder = document.createElement("div");
+    var sel = document.createElement("select");
+    [["auto", "Auto (as in Windows)"], ["en", "English"], ["ru", "\u0420\u0443\u0441\u0441\u043a\u0438\u0439"]].forEach(function (o) {
+      var e = document.createElement("option"); e.value = o[0]; e.textContent = tr(o[1]); sel.appendChild(e);
+    });
+    sel.value = C.language || "auto";
+    sel.addEventListener("change", function () {
+      post({ nea: "custom", patch: { custom: { language: sel.value } } });
+      setTimeout(function () { location.reload(); }, 400);
+    });
+    holder.appendChild(row("Language", null, [sel]));
+    document.querySelector("nav").before(holder);
+  })();
 
   // ----- Colors -----
   (function () {
@@ -266,7 +430,7 @@
     s.appendChild(heading("Sites on the page"));
     s.appendChild(list);
     var add = document.createElement("div"); add.className = "add";
-    var n = document.createElement("input"); n.type = "text"; n.placeholder = "Name"; n.maxLength = 20;
+    var n = document.createElement("input"); n.type = "text"; n.placeholder = tr("Name"); n.maxLength = 20;
     var u = document.createElement("input"); u.type = "text"; u.placeholder = "https://example.com";
     add.append(n, u, button("Add site", function () {
       var url = u.value.trim();
@@ -394,7 +558,7 @@
 
     var modes = document.createElement("div"); modes.className = "seg";
     [["auto", "\u2728", "Auto"], ["light", "\u2600", "Light"], ["dark", "\u263E", "Dark"]].forEach(function (m) {
-      var b = document.createElement("button"); b.textContent = m[1]; b.title = m[2];
+      var b = document.createElement("button"); b.textContent = m[1]; b.title = tr(m[2]);
       if (th.mode === m[0]) b.className = "on";
       b.addEventListener("click", function () {
         modes.querySelectorAll("button").forEach(function (x) { x.className = ""; }); b.className = "on";
@@ -422,32 +586,32 @@
   (function () {
     var s = $("privacy");
     var d = C.dns;
-    var NAMES = { cloudflare: "Cloudflare", google: "Google", quad9: "Quad9", nextdns: "NextDNS", adguard: "AdGuard", custom: "a custom provider" };
+    var NAMES = { cloudflare: "Cloudflare", google: "Google", quad9: "Quad9", nextdns: "NextDNS", adguard: "AdGuard", custom: tr("a custom provider") };
     s.appendChild(heading("DNS over HTTPS"));
     var intro = document.createElement("p"); intro.className = "sub";
-    intro.textContent = "The domain name system looks up the address of a site. Over HTTPS the lookup is encrypted, so your internet provider or others on the network cannot easily see which sites you are about to visit.";
+    intro.textContent = tr("The domain name system looks up the address of a site. Over HTTPS the lookup is encrypted, so your internet provider or others on the network cannot easily see which sites you are about to visit.");
     s.appendChild(intro);
     var status = document.createElement("div"); s.appendChild(status);
     function paintStatus() {
       status.className = d.mode === "custom" ? "ok" : "warn";
-      status.textContent = d.mode === "custom" ? "DNS over HTTPS uses " + (NAMES[d.provider] || "a provider") + "."
-        : d.mode === "off" ? "DNS over HTTPS is off: lookups go to your system's resolver."
-        : "DNS over HTTPS is left to the engine's default: it is used where your DNS provider supports it.";
+      status.textContent = d.mode === "custom" ? tr("DNS over HTTPS uses") + " " + (NAMES[d.provider] || tr("a provider")) + "."
+        : d.mode === "off" ? tr("DNS over HTTPS is off: lookups go to your system's resolver.")
+        : tr("DNS over HTTPS is left to the engine's default: it is used where your DNS provider supports it.");
     }
     var restart = document.createElement("p"); restart.className = "note";
-    restart.textContent = "A change takes effect the next time Nea is started.";
+    restart.textContent = tr("A change takes effect the next time Nea is started.");
     var opts = {};
     var sub = document.createElement("div"); sub.className = "sub2";
     function radio(value, title, desc, extra) {
       var l = document.createElement("label"); l.className = "radio";
       var i = document.createElement("input"); i.type = "radio"; i.name = "dns"; i.checked = d.mode === value;
       i.addEventListener("change", function () { d.mode = value; sendCustom("dns.mode", value); paintStatus(); show(); });
-      var t = document.createElement("div");
-      var a = document.createElement("div"); a.textContent = title;
-      var b = document.createElement("div"); b.className = "d"; b.textContent = desc;
-      t.append(a, b);
-      if (extra) t.appendChild(extra);
-      l.append(i, t); s.appendChild(l); opts[value] = l;
+      var tx = document.createElement("div");
+      var a = document.createElement("div"); a.textContent = tr(title);
+      var b = document.createElement("div"); b.className = "d"; b.textContent = tr(desc);
+      tx.append(a, b);
+      if (extra) tx.appendChild(extra);
+      l.append(i, tx); s.appendChild(l); opts[value] = l;
     }
     function show() { sub.style.display = d.mode === "custom" ? "flex" : "none"; custom.style.display = d.provider === "custom" ? "" : "none"; }
 
@@ -455,11 +619,11 @@
     var warn = document.createElement("label");
     var wc = document.createElement("input"); wc.type = "checkbox"; wc.checked = !!d.strict;
     wc.addEventListener("change", function () { d.strict = wc.checked; sendCustom("dns.strict", wc.checked); });
-    warn.append(wc, document.createTextNode("Always warn if secure DNS is unavailable (never fall back to the system's resolver)"));
-    var pick = document.createElement("label"); pick.appendChild(document.createTextNode("Choose provider:"));
+    warn.append(wc, document.createTextNode(tr("Always warn if secure DNS is unavailable (never fall back to the system's resolver)")));
+    var pick = document.createElement("label"); pick.appendChild(document.createTextNode(tr("Choose provider:")));
     var sel = document.createElement("select");
     [["cloudflare", "Cloudflare (default)"], ["google", "Google"], ["quad9", "Quad9"], ["nextdns", "NextDNS"], ["adguard", "AdGuard"], ["custom", "Custom\u2026"]].forEach(function (o) {
-      var e = document.createElement("option"); e.value = o[0]; e.textContent = o[1]; sel.appendChild(e);
+      var e = document.createElement("option"); e.value = o[0]; e.textContent = tr(o[1]); sel.appendChild(e);
     });
     sel.value = d.provider;
     sel.addEventListener("change", function () { d.provider = sel.value; sendCustom("dns.provider", sel.value); paintStatus(); show(); });
@@ -474,10 +638,10 @@
     paintStatus(); show();
     s.appendChild(restart);
 
-    var test = document.createElement("a"); test.href = "https://one.one.one.one/help/"; test.textContent = "Check that it works (opens Cloudflare's test page)";
+    var test = document.createElement("a"); test.href = "https://one.one.one.one/help/"; test.textContent = tr("Check that it works (opens Cloudflare's test page)");
     test.style.color = "var(--accent)";
     var tp = document.createElement("p"); tp.className = "note"; tp.appendChild(test);
-    var tp2 = document.createElement("span"); tp2.textContent = " The page says \u201cUsing DNS over HTTPS (DoH): Yes\u201d when it is on.";
+    var tp2 = document.createElement("span"); tp2.textContent = tr(" The page says \u201cUsing DNS over HTTPS (DoH): Yes\u201d when it is on.");
     tp.appendChild(tp2); s.appendChild(tp);
   })();
 

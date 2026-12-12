@@ -75,6 +75,9 @@
   "use strict";
   var NEA = window.NEA || {};
   var S = (NEA.custom && NEA.custom.start) || {};
+  var RU = {"Search or enter address": "Поиск или адрес", "Good night": "Доброй ночи", "Good morning": "Доброе утро", "Good afternoon": "Добрый день", "Good evening": "Добрый вечер", "Notes": "Заметки", "Nea+ settings": "Настройки Nea+"};
+  var LANG = NEA.lang === "ru" ? "ru" : "en";
+  function tr(text) { return LANG === "ru" && RU[text] ? RU[text] : text; }
   var $ = function (id) { return document.getElementById(id); };
   var FONTS = {
     system: '"Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif',
@@ -120,11 +123,11 @@
   function tick() {
     var d = new Date();
     $("clock").textContent = S.clock
-      ? d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: !S.clock_24h }) : "";
+      ? d.toLocaleTimeString(LANG === "ru" ? "ru" : [], { hour: "2-digit", minute: "2-digit", hour12: !S.clock_24h }) : "";
     $("date").textContent = S.date
-      ? d.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" }) : "";
+      ? d.toLocaleDateString(LANG === "ru" ? "ru" : [], { weekday: "long", day: "numeric", month: "long" }) : "";
     var h = d.getHours();
-    var part = h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+    var part = tr(h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening");
     $("hello").textContent = (S.greeting && S.name) ? part + ", " + S.name : "";
   }
 
@@ -171,6 +174,10 @@
     }, 700);
   });
 
+  document.documentElement.lang = LANG;
+  $("q").placeholder = tr("Search or enter address");
+  $("notes").placeholder = tr("Notes");
+  $("gear").title = tr("Nea+ settings");
   look(); tick(); tiles();
   setInterval(tick, 15000);
 })();

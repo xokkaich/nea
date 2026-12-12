@@ -175,6 +175,23 @@ into its range. Changes apply at once and are written to settings.json.
   written before the sizes were raised have their row height of 34 changed to
   40 once (`sizes_version`).
 
+### Languages
+
+`custom.language` ("auto", "en" or "ru"; the Language row at the top of the
+settings page): "auto" follows Windows' display language. Nea's own text is
+English; with Russian in use, `lang::tr` looks a text up where it is shown:
+`Painter::text` and `measure` (everything Nea draws: tabs, menus, tips, panels,
+the field), and the controls of the Settings window. The two local pages
+(`assets/settings.html`, `assets/newtab.html`) have a dictionary of their own at
+the top of their script and take the language from the browser (`NEA.lang`).
+
+A new feature adds its English text as a literal where it shows it, and its
+Russian in `lang.rs` (Rust) or in the page's dictionary, under the same words.
+A text with no entry stays in English. A text with a value in it (a name, a
+count) is built before it is shown, so it has no entry; its fixed parts are
+looked up one at a time. A change of language applies to what is drawn at once
+and to a page when it is opened again.
+
 ## Status of each feature
 
 This table gives the status of each feature in this version. "Verified" means
