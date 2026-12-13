@@ -328,7 +328,7 @@ impl Default for Custom {
             start: StartCfg::default(),
             dns: DnsCfg::default(),
             language: "auto".into(),
-            version: 1,
+            version: 2,
         }
     }
 }
@@ -336,11 +336,18 @@ impl Default for Custom {
 /// Changes to settings written by an older Nea+, made once when they are read.
 /// Version 1: a new tab opens the search window (the field, over the page, with
 /// the open tabs and the history), not a tab with the start page.
+/// Version 2: the update check is on (it reads this fork's releases).
 pub fn migrate_settings(settings: &mut Settings) {
     settings.custom.migrate();
     if settings.custom.version < 1 {
         settings.new_tab_page = false;
         settings.custom.version = 1;
+    }
+    // Version 2: the updates are this fork's own releases (the author's
+    // updater would put the author's build over the changes), so they are on.
+    if settings.custom.version < 2 {
+        settings.check_updates = true;
+        settings.custom.version = 2;
     }
 }
 

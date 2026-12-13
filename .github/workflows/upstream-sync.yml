@@ -1,6 +1,9 @@
-# Keeps this fork on the author's releases. Once a day it merges the new
-# commits of Agustin-Delgado/nea into a branch and opens a pull request.
-# A conflict stops the merge and the job fails: fix it by hand in that branch.
+# Keeps this fork on the author's versions. Every day it looks for new
+# commits of Agustin-Delgado/nea. With any, it merges them into main and
+# starts the release workflow, which builds Nea+ on top of the author's new
+# version and publishes it: the installed copies update themselves.
+# When the author's change collides with a change of ours, the merge stops
+# and this job fails with a message: the conflict needs a person.
 name: upstream-sync
 on:
   schedule:
@@ -8,7 +11,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
-  pull-requests: write
+  actions: write
 jobs:
   sync:
     runs-on: ubuntu-latest
@@ -16,24 +19,32 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Merge upstream
+      - name: Merge the author's new version
+        id: merge
         run: |
           git config user.name  "upstream-sync"
           git config user.email "upstream-sync@users.noreply.github.com"
           git remote add upstream https://github.com/Agustin-Delgado/nea.git
           git fetch upstream main
           if git merge-base --is-ancestor upstream/main HEAD; then
-            echo "Already up to date."; echo "UPDATED=no" >> "$GITHUB_ENV"; exit 0
+            echo "Already up to date."
+            exit 0
           fi
-          git checkout -B upstream-sync
-          git merge --no-edit upstream/main
-          git push --force origin upstream-sync
-          echo "UPDATED=yes" >> "$GITHUB_ENV"
-      - name: Open the pull request
-        if: env.UPDATED == 'yes'
+          if ! git merge --no-commit --no-ff upstream/main; then
+            git merge --abort
+            echo "::error::The author's new version collides with a change of Nea+. Send this log to Claude: the conflict needs a person."
+            exit 1
+          fi
+          # This job's token cannot push a change of a workflow file: ours stay.
+          git diff --cached --name-only --diff-filter=A -- .github/workflows | xargs -r git rm -rqf --cached
+          git checkout HEAD -- .github/workflows
+          git clean -fdq .github/workflows
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
+          git commit -qm "Merge the author's Nea $version"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+          echo "merged=1" >> "$GITHUB_OUTPUT"
+      - name: Start the release
+        if: steps.merge.outputs.merged == '1'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          gh pr create --base "${GITHUB_REF_NAME}" --head upstream-sync \
-            --title "Merge upstream Nea" --body "New commits from Agustin-Delgado/nea." \
-            || echo "A pull request is already open."
+        run: gh workflow run release-plus.yml --ref "${GITHUB_REF_NAME}"

@@ -1,0 +1,110 @@
+# Publishes Nea+ as a release of this fork, and the installed copies update
+# themselves from it: they read latest.json of the newest release and verify
+# its signature against keys/update-public.hex.
+#
+# It runs after each push to main (a change of ours, or the author's version
+# merged by upstream-sync) and by hand. The version is the author's
+# (Cargo.toml) with our revision: 0.1.48 revision 1 is 0.1.4801, so a new
+# revision of the same version, and the author's next version, both count as
+# newer for the updater. It needs the secret UPDATE_SIGNING_KEY.
+name: Release Nea+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
+      - '.github/workflows/upstream-sync.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-plus
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  release:
+    name: Build, sign and publish
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Work out the version
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          upstream=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
+          IFS=. read -r major minor patch <<< "$upstream"
+          # The first revision of this version that has no release yet.
+          rev=1
+          while gh release view "v$major.$minor.$((patch * 100 + rev))" > /dev/null 2>&1; do rev=$((rev + 1)); done
+          if [ "$rev" -gt 99 ]; then
+            echo "::error::More than 99 revisions of $upstream. Wait for the author's next version."
+            exit 1
+          fi
+          version="$major.$minor.$((patch * 100 + rev))"
+          echo "The author's version is $upstream; this release is $version."
+          sed -i "0,/^version = \".*\"$/s//version = \"$version\"/" Cargo.toml
+          echo "UPSTREAM=$upstream" >> "$GITHUB_ENV"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "TAG=v$version" >> "$GITHUB_ENV"
+
+      - name: Install the pinned toolchain
+        shell: bash
+        run: |
+          rustup toolchain install
+          rustc --version
+
+      - name: Build and sign
+        shell: pwsh
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+          NEA_RELEASES_OWNER: ${{ github.repository_owner }}
+        run: |
+          if (-not $env:UPDATE_SIGNING_KEY) { throw 'The secret UPDATE_SIGNING_KEY is missing (Settings > Secrets and variables > Actions).' }
+          $key = Join-Path $env:RUNNER_TEMP 'update.key'
+          try {
+            [System.IO.File]::WriteAllText($key, $env:UPDATE_SIGNING_KEY)
+            .\build.ps1 -UpdateKey $key -RequireEmbeddedKey -PackageUrl "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:TAG/nea.exe"
+          } finally {
+            Remove-Item $key -Force -ErrorAction SilentlyContinue
+          }
+
+      - name: Check the files
+        shell: bash
+        run: |
+          cd dist
+          for f in nea.exe latest.json SHA256SUMS.txt "Nea-$VERSION-setup.exe" "Nea-$VERSION-portable.zip"; do
+            [ -s "$f" ] || { echo "::error::dist/$f is missing."; exit 1; }
+          done
+          grep -q "\"version\": \"$VERSION\"" latest.json || { echo "::error::latest.json has a different version."; exit 1; }
+          cat latest.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nea-plus-${{ env.VERSION }}
+          path: dist/
+          if-no-files-found: error
+
+      - name: Publish the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes.md <<EOF
+          Nea+ $VERSION, built on the author's Nea $UPSTREAM, for Windows 10 and 11 (x64).
+
+          Download \`nea.exe\` once and run it; after that the browser updates itself from these releases.
+          The file is not signed with a code signing certificate: Windows SmartScreen can show "Windows protected your PC". Select **More info**, then **Run anyway**.
+          EOF
+          files="dist/nea.exe dist/latest.json dist/Nea-$VERSION-setup.exe dist/Nea-$VERSION-portable.zip dist/SHA256SUMS.txt"
+          [ -f "dist/nea-$VERSION.pdb" ] && files="$files dist/nea-$VERSION.pdb"
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "Nea+ $VERSION" --notes-file notes.md $files

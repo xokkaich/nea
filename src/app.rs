@@ -489,7 +489,19 @@ fn adopt_saved_window(session: Session, data: &std::path::Path) -> Session {
     adopted
 }
 
+/// The UI thread draws in software what the pointer moves (a dragged tab,
+/// the highlight of a menu). With every core busy (an emulator, builds), a
+/// thread of normal priority waited its turn: a menu row took 10 ms at the
+/// median and up to 270 ms, the drag stuttered. One step above normal, as
+/// Chromium's UI thread, the same frames took 2-4 ms. Only this thread:
+/// the engine's processes keep their priority. True when Windows took it.
+fn raise_ui_thread() -> bool {
+    use windows::Win32::System::Threading::{GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_ABOVE_NORMAL};
+    unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL).is_ok() }
+}
+
 pub fn run() -> windows::core::Result<()> {
+    raise_ui_thread();
     gfx::warm_up();
     storage::watch_session_end();
     let data = storage::data_dir();
@@ -1185,6 +1197,9 @@ unsafe extern "system" fn window_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lpar
         WM_SIZE | WM_APP_LAYOUT => {
             let kind = if msg == WM_SIZE { wparam.0 as u32 } else { SIZE_RESTORED };
             if with_app(|app| {
+                if msg == WM_SIZE {
+                    app.field_follows_maximize(kind);
+                }
                 if app.window_sized(kind) {
                     app.relayout()
                 }
@@ -2077,6 +2092,7 @@ impl App {
         if self.tabs.active == Some(id) {
             return;
         }
+        self.unhold(id);
         if let Some(leaving) = self.tabs.active {
             self.leave_view(leaving);
             if let Some(Live::Ready(web)) = self.tabs.get(leaving).map(|t| &t.live) {
@@ -2094,6 +2110,7 @@ impl App {
             self.show_look(id);
             self.show_active();
             self.look_wait(id);
+            self.cover_incoming(id);
             self.warm_up_if_asleep();
             self.session_dirty = true;
             self.invalidate();
@@ -2326,6 +2343,8 @@ impl App {
     fn sleep_tick(&mut self) {
         let raw = system_pressure(self.settings.memory_pressure_percent);
         let pressure = self.filter_pressure(raw, Instant::now());
+        // A discard only where Nea is a large part of the commit in use.
+        let pressure = crate::memory::ours_to_answer(pressure, crate::web::engine_commit(), system_commit_in_use());
         crate::journal::pressure(&format!("{pressure:?}"));
         if crate::journal::sample_due(Instant::now()) {
             crate::journal::sample(self.journal_tabs());
@@ -2660,6 +2679,9 @@ impl App {
                     tab.loading = true;
                     tab.loading_since = Instant::now();
                 }
+                if self.tabs.active == Some(id) {
+                    self.refresh_nav();
+                }
                 self.invalidate();
             }
             Event::NavigationCompleted(id, ok, status) => {
@@ -2681,6 +2703,9 @@ impl App {
                     if ok && records {
                         self.history.record_visit(&tab.url, &tab.title, unix_now());
                     }
+                }
+                if self.tabs.active == Some(id) {
+                    self.refresh_nav();
                 }
                 if ok && self.visible_tabs().contains(&id) {
                     self.capture_thumb(id, true);
@@ -2704,6 +2729,7 @@ impl App {
             }
             Event::NavHistory(id, back, json) => self.on_nav_history(id, back, &json),
             Event::Drawn(id) => self.look_drawn(id),
+            Event::LookProof(id, shown) => self.look_proof(id, shown),
             Event::Captured(id) => self.view_captured(id),
             Event::FindChanged(id) => {
                 if self.mode == Some(Mode::Find) && self.tabs.active == Some(id) {
@@ -2858,6 +2884,7 @@ impl App {
         // A new view is on top of its siblings: the picture of a torn tab
         // stays over it until the page paints.
         self.launch_look_raise();
+        self.look_new_view(id);
         // Moving the keyboard waits on the engine's process: only for the
         // page that takes it, not for each view made out of sight.
         if self.tabs.active == Some(id) {
@@ -3695,9 +3722,9 @@ impl App {
         self.layout.address.filter(|_| self.layout.toolbar && typed_there)
     }
 
-    fn place_omnibar(&self) {
+    pub(super) fn place_omnibar(&self) {
         self.place_vault_bar();
-        if self.mode.is_some() {
+        if self.mode.is_some() && !frame_ui::field_away() {
             self.omnibar.place(self.omnibar_frame());
         }
     }
@@ -4216,6 +4243,17 @@ fn live_webs(tabs: &TabList<WebTab>) -> impl Iterator<Item = (u64, &WebTab)> {
 fn fuzzy_match(query: &str, text: &str) -> bool {
     let mut chars = text.chars().flat_map(char::to_lowercase);
     query.chars().flat_map(char::to_lowercase).filter(|c| !c.is_whitespace()).all(|q| chars.any(|c| c == q))
+}
+
+/// The commit of the system in use now, in bytes (0 when unknown).
+fn system_commit_in_use() -> u64 {
+    let mut status = MEMORYSTATUSEX { dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32, ..Default::default() };
+    unsafe {
+        if GlobalMemoryStatusEx(&mut status).is_err() {
+            return 0;
+        }
+    }
+    status.ullTotalPageFile.saturating_sub(status.ullAvailPageFile)
 }
 
 /// How low the system is on memory and on commit now (`memory::pressure`).

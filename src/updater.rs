@@ -43,7 +43,12 @@ pub const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
 /// GitHub account that publishes the releases (github.com/<owner>/nea).
 /// Empty means no updates: with no owner and no address in settings.json the
 /// updater never goes out.
-pub const RELEASES_OWNER: &str = "Agustin-Delgado";
+pub const RELEASES_OWNER: &str = match option_env!("NEA_RELEASES_OWNER") {
+    // Nea+: a build made in a fork names the fork's owner (the release workflow
+    // sets this), so it reads the fork's releases, signed with the fork's key.
+    Some(owner) => owner,
+    None => "Agustin-Delgado",
+};
 
 /// The time between two checks while the app runs. People keep the app
 /// open for days, so a check only at launch is not sufficient.
