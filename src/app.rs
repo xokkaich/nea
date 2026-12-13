@@ -3939,6 +3939,16 @@ impl App {
             self.bookmark_rename_submit();
             return;
         }
+        // "nea+" in the field opens the settings page of Nea+, whatever a new
+        // tab opens (`custom::is_settings_command`).
+        if mode != Mode::Find
+            && mode != Mode::Switch
+            && crate::custom::is_settings_command(&self.omnibar.text())
+            && let Some(url) = crate::newtab::address(&self.palette, &self.settings, true)
+        {
+            self.go(mode, &url);
+            return;
+        }
         if mode != Mode::Find {
             self.page_typed();
         }

@@ -130,6 +130,9 @@ changes the browser through a message (`custom::from_message`); only the two
 local pages in the `newtab` folder are listened to, and every value is brought
 into its range. Changes apply at once and are written to settings.json.
 
+- Opening the settings page: type `nea+` (or `nea:settings`) in the field and press
+  Enter; it opens in a new tab, or in the tab you are in. The gear on the new tab
+  page opens it too.
 - `new_tab_page` (true/false): the new tab button and shortcut open the new
   tab page instead of the search window (the field over the page, with the
   open tabs and the history). The default is `false`; settings written before

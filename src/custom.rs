@@ -700,6 +700,12 @@ pub fn slide_spec() -> Spec {
     Spec { ms: SLIDE_MS.load(Relaxed).max(1), curve }
 }
 
+/// Whether the text typed in the field asks for the settings page of Nea+.
+pub fn is_settings_command(text: &str) -> bool {
+    let text = text.trim().to_lowercase();
+    ["nea+", "nea:settings", "nea settings", "nea+ settings", "nea:настройки", "nea+ настройки", "настройки nea+"].contains(&text.as_str())
+}
+
 // ---------- the page's messages ----------
 
 /// The two local pages are the only senders that count.
