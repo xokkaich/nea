@@ -220,6 +220,10 @@
  "Check that it works (opens Cloudflare's test page)": "Проверить, что работает (откроется тестовая страница Cloudflare)",
  " The page says “Using DNS over HTTPS (DoH): Yes” when it is on.": " Если включено, страница пишет «Using DNS over HTTPS (DoH): Yes».",
  "ms": "мс",
+ "Hz": "Гц",
+ "fps": "к/с",
+ "Frame rate": "Частота кадров",
+ "How often the panel is drawn while it slides. A higher rate is smoother and uses more of the processor. Auto follows your screen.": "Как часто перерисовывается панель при выезде. Чем выше частота, тем плавнее, но больше нагрузка на процессор. «Авто» следует частоте вашего экрана.",
  "Search or enter address": "Введите поисковый запрос или адрес",
  "Good night": "Доброй ночи",
  "Good morning": "Доброе утро",
@@ -454,6 +458,13 @@
     s.appendChild(row("Speed", "How long the panel takes to slide. 0 shows and hides it at once.", range("panel.slide_ms", 0, 800, 10, " ms")));
     s.appendChild(row("Smoothness", "The curve of the slide.", select("panel.ease", [
       ["move", "Nea (default)"], ["smooth", "Smooth"], ["gentle", "Gentle, strong ease-out"], ["snappy", "Snappy"], ["linear", "Linear"]])));
+    var fpsSel = document.createElement("select");
+    [[0, tr("Auto") + " (" + (NEA.hz || 60) + " " + tr("Hz") + ")"]].concat([30, 60, 90, 120, 144, 165, 240].map(function (n) { return [n, n + " " + tr("fps")]; })).forEach(function (o) {
+      var e = document.createElement("option"); e.value = String(o[0]); e.textContent = o[1]; fpsSel.appendChild(e);
+    });
+    fpsSel.value = String(get(C, "panel.fps") || 0);
+    fpsSel.addEventListener("change", function () { sendCustom("panel.fps", Number(fpsSel.value)); });
+    s.appendChild(row("Frame rate", "How often the panel is drawn while it slides. A higher rate is smoother and uses more of the processor. Auto follows your screen.", [fpsSel]));
     s.appendChild(row("Panel over the page", "The page and its tabs stay where they are; the panel slides over them. If the panel does not show when you touch the edge, turn this off.", customCheck("panel.overlay")));
     s.appendChild(row("Page follows the panel", "Only when the panel is not over the page. Off: the page moves at once instead of gliding.", customCheck("panel.follow_page")));
     // ----- Theme, as in Zen's editor (on the Colors tab) -----

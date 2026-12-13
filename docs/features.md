@@ -147,7 +147,11 @@ into its range. Changes apply at once and are written to settings.json.
 - Side panel, `sidebar_autohide` and `custom.panel`: hide the column until the
   pointer is at the window's left edge (the strip's width, the delay before it
   hides), the speed of its slide in ms (0 is no slide), the curve (move,
-  smooth, gentle, snappy, linear), whether the page's edge follows the column
+  smooth, gentle, snappy, linear), the frame rate of the slide (`fps`: 0 follows
+  the screen's refresh rate, as the frame clock (`pacer`, `anim`) measures it, or
+  30 to 240 a second; the panel asks for its frames from that clock, one per
+  frame of the screen, and `anim::set_frame_cap` holds them to the chosen rate
+  while it slides), whether the page's edge follows the column
   (the page lays itself out at each step; off, it moves at once), whether the
   column comes over the page (`custom.panel.overlay`, the default: the page
   keeps its place and size, and its windows are cut where the column is; off,

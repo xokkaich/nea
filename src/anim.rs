@@ -18,7 +18,7 @@ use std::{
     cell::{Cell, RefCell},
     collections::{HashMap, VecDeque},
     hash::Hash,
-    sync::atomic::{AtomicBool, Ordering},
+    sync::atomic::{AtomicBool, AtomicU64, Ordering},
     time::{Duration, Instant},
 };
 
@@ -459,6 +459,17 @@ impl<K: Eq + Hash + Copy> Levels<K> {
 /// frame itself comes from the compositor (see `pacer`), not from a timer.
 pub const FRAME_MS: u32 = 15;
 
+/// The least time between two drawn frames, in microseconds: a cap on the
+/// frame rate while a motion that asks for one runs (the side panel's setting).
+/// 0 is no cap: the frames come at the screen's own rate.
+static FRAME_CAP_US: AtomicU64 = AtomicU64::new(0);
+
+/// Caps the drawn frames at `fps` a second; 0 lifts the cap. A cap above the
+/// screen's rate changes nothing.
+pub fn set_frame_cap(fps: u32) {
+    FRAME_CAP_US.store(if fps == 0 { 0 } else { 1_000_000 / fps as u64 }, Ordering::Relaxed);
+}
+
 /// The time between two compositor frames before one was measured (60 Hz).
 pub const DEFAULT_PERIOD_US: u64 = 16_667;
 
@@ -721,7 +732,11 @@ fn beat(beat: crate::pacer::Beat) {
     let draw = CLOCK.with(|c| {
         let c = c.borrow();
         let span = span_for(period, c.costs.typical());
-        c.last_drawn_us.is_none_or(|last| frame_is_due(frame_us.saturating_sub(last), period, span))
+        let cap = FRAME_CAP_US.load(Ordering::Relaxed);
+        c.last_drawn_us.is_none_or(|last| {
+            let since = frame_us.saturating_sub(last);
+            frame_is_due(since, period, span) && since + period / 2 >= cap
+        })
     });
     if draw {
         tick(frame_us);

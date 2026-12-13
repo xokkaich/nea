@@ -23,6 +23,7 @@ fn render(page: &str, palette: &Palette, settings: &Settings) -> String {
     let config = serde_json::json!({
         "dark": palette.dark,
         "lang": crate::lang::code(),
+        "hz": crate::custom::display_hz(),
         "accent": format!("#{:02X}{:02X}{:02X}", accent.0, accent.1, accent.2),
         "search": settings.search_url,
         "custom": serde_json::to_value(&settings.custom).unwrap_or_default(),

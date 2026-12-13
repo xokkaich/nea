@@ -18,15 +18,13 @@ use windows::Win32::{
 
 use std::time::Instant;
 
-use super::{App, TIMER_PEEK, TIMER_PEEK_ANIM, TIMER_PEEK_END};
+use super::{App, TIMER_PEEK, TIMER_PEEK_END};
 use crate::anim::Tween;
 
 /// How far beside the column the pointer may go before it is "away".
 const KEEP_BESIDE: i32 = 24;
 /// How often the pointer is looked at while the column is shown.
 const WATCH_EVERY_MS: u32 = 150;
-/// The page's edge follows the column once per frame (about 60 per second).
-const FRAME_MS: u32 = 16;
 
 impl App {
     /// The column hides by itself: the setting is on and the tabs are at the
@@ -100,15 +98,11 @@ impl App {
     }
 
     /// One frame of the page's edge following the column.
-    pub(super) fn peek_anim_tick(&mut self) {
+    pub(super) fn peek_anim_tick(&mut self) -> bool {
         let moving = self.peek_tween.as_ref().is_some_and(|t| t.moving(Instant::now()));
-        if !moving {
-            unsafe {
-                let _ = KillTimer(Some(self.hwnd), TIMER_PEEK_ANIM);
-            }
-            if !self.peek_closing {
-                self.peek_tween = None;
-            }
+        if !moving && !self.peek_closing {
+            self.peek_tween = None;
+            crate::anim::set_frame_cap(0);
         }
         if crate::custom::overlay() {
             // The column is over the page: the layout, the page's size and the
@@ -116,12 +110,13 @@ impl App {
             // of the page's windows (which repaints the part it uncovers). The
             // column's own motion is painted by the frame loop of `Motion`.
             self.apply_peek_clip();
-            return;
+            return moving;
         }
         self.lay_out();
         self.show_active();
         self.place_omnibar();
         self.invalidate();
+        moving
     }
 
     /// Whether the pointer at `(x, y)` is on the strip that shows the column.
@@ -147,9 +142,13 @@ impl App {
         self.relayout();
         unsafe {
             SetTimer(Some(self.hwnd), TIMER_PEEK, WATCH_EVERY_MS, None);
-            if slides {
-                SetTimer(Some(self.hwnd), TIMER_PEEK_ANIM, FRAME_MS, None);
-            }
+        }
+        if slides {
+            // The page's edge and the cut of the page's windows come with the
+            // frames of the clock that paints the column: one frame of the
+            // screen at a time, at the rate the setting gives.
+            crate::anim::set_frame_cap(crate::custom::panel_fps());
+            crate::anim::drive(step);
         }
     }
 
@@ -180,19 +179,20 @@ impl App {
         self.invalidate();
         unsafe {
             SetTimer(Some(self.hwnd), TIMER_PEEK_END, spec.ms, None);
-            SetTimer(Some(self.hwnd), TIMER_PEEK_ANIM, FRAME_MS, None);
         }
+        crate::anim::set_frame_cap(crate::custom::panel_fps());
+        crate::anim::drive(step);
     }
 
     /// The slide out is nearly over: the layout loses the column.
     pub(super) fn peek_finish(&mut self) {
         unsafe {
             let _ = KillTimer(Some(self.hwnd), TIMER_PEEK_END);
-            let _ = KillTimer(Some(self.hwnd), TIMER_PEEK_ANIM);
         }
         if !self.peek_closing {
             return;
         }
+        crate::anim::set_frame_cap(0);
         self.peek = false;
         self.peek_closing = false;
         self.peek_tween = None;
@@ -205,8 +205,8 @@ impl App {
         unsafe {
             let _ = KillTimer(Some(self.hwnd), TIMER_PEEK);
             let _ = KillTimer(Some(self.hwnd), TIMER_PEEK_END);
-            let _ = KillTimer(Some(self.hwnd), TIMER_PEEK_ANIM);
         }
+        crate::anim::set_frame_cap(0);
         self.peek = false;
         self.peek_closing = false;
         self.peek_tween = None;
@@ -280,5 +280,15 @@ unsafe fn clip_left(parent: HWND, window: HWND, cut: i32) {
         } else {
             SetWindowRgn(window, Some(CreateRectRgn(0, 0, 0, 0)), true);
         }
+    }
+}
+
+/// One frame of the panel's slide, given by the frame clock (`anim::drive`)
+/// for as long as it returns true. An app that is busy (a menu is open, a
+/// message is being handled) is asked again at the next frame.
+fn step() -> bool {
+    match super::with_app(|app| app.peek_anim_tick()) {
+        Some(more) => more,
+        None => super::app_busy(),
     }
 }

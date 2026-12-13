@@ -106,6 +106,10 @@ pub struct PanelCfg {
     pub slide_ms: u16,
     /// The curve of that slide: "move", "smooth", "gentle", "snappy" or "linear".
     pub ease: String,
+    /// The frames a second the slide is drawn at: 0 follows the screen's rate,
+    /// or 30, 60, 90, 120, 144, 165 or 240 (a rate above the screen's is the
+    /// screen's).
+    pub fps: u16,
     /// The strip at the window's left edge that shows a hidden column, in pixels.
     pub hot_edge: u8,
     /// How long the pointer must be away before the column hides, in ms.
@@ -134,6 +138,7 @@ impl Default for PanelCfg {
             sizes_version: 1,
             slide_ms: 250,
             ease: "move".into(),
+            fps: 0,
             hot_edge: 6,
             hide_delay_ms: 450,
             follow_page: true,
@@ -386,6 +391,9 @@ impl Custom {
         if !EASES.contains(&p.ease.as_str()) {
             p.ease = d.panel.ease.clone();
         }
+        if ![0, 30, 60, 90, 120, 144, 165, 240].contains(&p.fps) {
+            p.fps = 0;
+        }
         p.hot_edge = p.hot_edge.clamp(2, 24);
         p.hide_delay_ms = p.hide_delay_ms.min(3000);
         let t = &mut p.theme;
@@ -453,6 +461,7 @@ static SLIDE_MS: AtomicU32 = AtomicU32::new(250);
 static EASE: AtomicU8 = AtomicU8::new(0);
 static HOT_EDGE: AtomicI32 = AtomicI32::new(6);
 static HIDE_DELAY: AtomicU32 = AtomicU32::new(450);
+static PANEL_FPS: AtomicU32 = AtomicU32::new(0);
 static FOLLOW: AtomicBool = AtomicBool::new(true);
 static OVERLAY: AtomicBool = AtomicBool::new(true);
 static TINT: AtomicU32 = AtomicU32::new(7);
@@ -488,6 +497,7 @@ pub fn set_runtime(custom: &Custom) {
     EASE.store(EASES.iter().position(|e| *e == p.ease).unwrap_or(0) as u8, Relaxed);
     HOT_EDGE.store(p.hot_edge as i32, Relaxed);
     HIDE_DELAY.store(p.hide_delay_ms as u32, Relaxed);
+    PANEL_FPS.store(p.fps as u32, Relaxed);
     FOLLOW.store(p.follow_page, Relaxed);
     OVERLAY.store(p.overlay, Relaxed);
     TINT.store(custom.color.tint as u32, Relaxed);
@@ -659,6 +669,23 @@ pub fn text_size() -> f32 {
 /// A site icon's size in the column, in pixels at 100 %.
 pub fn icon_size() -> f32 {
     ICON_SIZE.load(Relaxed) as f32
+}
+
+/// The frame rate chosen for the panel's slide; 0 is the screen's own.
+pub fn panel_fps() -> u32 {
+    PANEL_FPS.load(Relaxed)
+}
+
+/// The refresh rate of the main screen, in hertz (60 when Windows does not say).
+pub fn display_hz() -> u32 {
+    use windows::{
+        Win32::Graphics::Gdi::{DEVMODEW, ENUM_CURRENT_SETTINGS, EnumDisplaySettingsW},
+        core::PCWSTR,
+    };
+    let mut mode: DEVMODEW = unsafe { std::mem::zeroed() };
+    mode.dmSize = std::mem::size_of::<DEVMODEW>() as u16;
+    let ok = unsafe { EnumDisplaySettingsW(PCWSTR::null(), ENUM_CURRENT_SETTINGS, &mut mode) }.as_bool();
+    if ok && mode.dmDisplayFrequency > 1 { mode.dmDisplayFrequency } else { 60 }
 }
 
 pub fn hot_edge() -> i32 {

@@ -125,8 +125,6 @@ const TIMER_FIELD_WARM: usize = 6;
 const TIMER_PEEK: usize = 7;
 /// The slide of that column out of sight is nearly over (`peek_ui`).
 const TIMER_PEEK_END: usize = 8;
-/// One frame of the page's edge following the column (`peek_ui`).
-const TIMER_PEEK_ANIM: usize = 9;
 const FIELD_WARM_AFTER_MS: u32 = 1_500;
 const FIELD_WARM_AGAIN_MS: u32 = 300;
 /// One pass over the engine events stops after this much work: 200 views
@@ -1429,9 +1427,6 @@ unsafe extern "system" fn window_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lpar
                 }
                 TIMER_PEEK_END => {
                     with_app(|app| app.peek_finish());
-                }
-                TIMER_PEEK_ANIM => {
-                    with_app(|app| app.peek_anim_tick());
                 }
 
                 _ => {}
