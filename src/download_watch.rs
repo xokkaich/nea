@@ -88,6 +88,15 @@ pub fn watch(webview: &ICoreWebView2, tab_id: u64) -> Result<()> {
                     web::push(Event::Extension(HostEvent::StoreDownload(tab_id, extension)));
                     return Ok(());
                 }
+                // Nea+: the folder chosen for downloads (`custom::download_folder`).
+                if let Some(folder) = crate::custom::download_folder() {
+                    let current = read_string(|p| args.ResultFilePath(p));
+                    if let Some(name) = std::path::Path::new(&current).file_name() {
+                        let _ = std::fs::create_dir_all(&folder);
+                        let target = crate::custom::unique_path(&folder, &name.to_string_lossy());
+                        let _ = args.SetResultFilePath(&windows::core::HSTRING::from(target.as_os_str()));
+                    }
+                }
                 let id = next_id();
                 let started = unix_now();
                 follow(id, started, &operation)?;

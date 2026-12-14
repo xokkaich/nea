@@ -228,28 +228,41 @@ pub struct DnsCfg {
     /// "default" (the engine's own choice), "custom" (always secure DNS, with
     /// the provider below) or "off" (the system's resolver).
     pub mode: String,
-    /// "cloudflare", "google", "quad9", "nextdns", "adguard" or "custom".
+    /// A name of `DNS_PROVIDERS`, or "custom".
     pub provider: String,
     /// The address of the provider's DoH service, for "custom": https only.
     pub custom_url: String,
     /// With "custom": never fall back to the system's resolver. A site then
-    /// does not open while the secure DNS is out, instead of opening with
-    /// the lookup in the clear (Firefox's "always warn").
+    /// does not open while the secure DNS is out (a network that blocks the
+    /// provider stops every site), instead of opening with the lookup in the
+    /// clear (Firefox's "always warn"). Off by default.
     pub strict: bool,
 }
 
 impl Default for DnsCfg {
     fn default() -> Self {
-        Self { mode: "default".into(), provider: "cloudflare".into(), custom_url: String::new(), strict: true }
+        Self { mode: "default".into(), provider: "cloudflare".into(), custom_url: String::new(), strict: false }
     }
 }
 
-const DNS_PROVIDERS: [(&str, &str); 5] = [
+/// The providers of the secure DNS, with the address of their DoH service.
+/// A service named by its IP address needs no lookup of its own name first,
+/// which a network that spoils lookups can break; "chain" gives the engine
+/// several to try, the ones by address first.
+const DNS_PROVIDERS: &[(&str, &str)] = &[
     ("cloudflare", "https://cloudflare-dns.com/dns-query"),
+    ("cloudflare-ip", "https://1.1.1.1/dns-query"),
     ("google", "https://dns.google/dns-query"),
+    ("google-ip", "https://8.8.8.8/dns-query"),
     ("quad9", "https://dns.quad9.net/dns-query"),
+    ("quad9-ip", "https://9.9.9.9/dns-query"),
     ("nextdns", "https://dns.nextdns.io/dns-query"),
     ("adguard", "https://dns.adguard-dns.com/dns-query"),
+    ("comss", "https://dns.comss.one/dns-query"),
+    (
+        "chain",
+        "https://1.1.1.1/dns-query https://cloudflare-dns.com/dns-query https://8.8.8.8/dns-query https://dns.google/dns-query https://dns.comss.one/dns-query",
+    ),
 ];
 
 impl DnsCfg {
@@ -260,6 +273,29 @@ impl DnsCfg {
         }
         DNS_PROVIDERS.iter().find(|(name, _)| *name == self.provider).map(|(_, url)| url.to_string())
     }
+}
+
+/// "scheme://host:port" for a proxy, or `None` when the text is not one.
+fn valid_proxy(text: &str) -> Option<String> {
+    let text = text.trim();
+    let (scheme, rest) = text.split_once("://")?;
+    if !["http", "https", "socks4", "socks5"].contains(&scheme) {
+        return None;
+    }
+    let (host, port) = rest.rsplit_once(':')?;
+    let port: u16 = port.parse().ok().filter(|p| *p > 0)?;
+    let allowed = |c: char| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | '[' | ']' | ':');
+    if host.is_empty() || host.len() > 100 || !host.chars().all(allowed) {
+        return None;
+    }
+    Some(format!("{scheme}://{host}:{port}"))
+}
+
+/// A full path of a folder, or `None`: relative paths and odd characters are out.
+fn valid_folder(text: &str) -> Option<String> {
+    let text = text.trim();
+    let path = std::path::Path::new(text);
+    (!text.is_empty() && text.len() <= 240 && !text.chars().any(|c| c.is_control() || c == '"') && path.is_absolute()).then(|| text.to_string())
 }
 
 /// Percent-encoding for a value inside a switch's parameters.
@@ -274,35 +310,99 @@ fn encode_param(text: &str) -> String {
     out
 }
 
-static DNS_ARGUMENTS: Mutex<String> = Mutex::new(String::new());
+/// The switches of the DNS, the connection and what they come to: whether the
+/// DoH feature is listed as disabled, and the other switches.
+static NET_ARGUMENTS: Mutex<(bool, String)> = Mutex::new((false, String::new()));
 
-/// The engine's switches with the DNS ones: what `web::create_environment`
-/// starts the engine with. Chromium takes one `--disable-features` switch (the
-/// last one wins), so "off" adds its feature to the list of the base one.
+/// The folder downloads are saved in, if one is chosen (`DownloadsCfg`).
+static DOWNLOAD_FOLDER: Mutex<Option<std::path::PathBuf>> = Mutex::new(None);
+
+/// The engine's switches with the DNS and connection ones: what
+/// `web::create_environment` starts the engine with. Chromium takes one
+/// `--disable-features` switch (the last one wins), so "off" adds its feature
+/// to the list of the base one.
 pub fn engine_arguments() -> String {
-    let extra = DNS_ARGUMENTS.lock().map(|s| s.clone()).unwrap_or_default();
-    if extra.is_empty() {
-        return crate::web::ENGINE_ARGUMENTS.to_string();
+    let (dns_off, extra) = NET_ARGUMENTS.lock().map(|g| g.clone()).unwrap_or_default();
+    let mut arguments = if dns_off { format!("{},DnsOverHttps", crate::web::ENGINE_ARGUMENTS) } else { crate::web::ENGINE_ARGUMENTS.to_string() };
+    if !extra.is_empty() {
+        arguments.push(' ');
+        arguments.push_str(&extra);
     }
-    if extra == "off" {
-        return format!("{},DnsOverHttps", crate::web::ENGINE_ARGUMENTS);
-    }
-    format!("{} {extra}", crate::web::ENGINE_ARGUMENTS)
+    arguments
 }
 
-fn dns_arguments(dns: &DnsCfg) -> String {
+/// (the DoH feature is disabled, the other switches) for the settings.
+fn net_arguments(dns: &DnsCfg, net: &NetCfg) -> (bool, String) {
+    let mut switches: Vec<String> = Vec::new();
+    let mut off = false;
     match dns.mode.as_str() {
-        "off" => "off".into(),
-        "custom" => match dns.template() {
-            Some(url) => format!(
-                "--enable-features=DnsOverHttps:Fallback/{}/Templates/{}",
-                if dns.strict { "false" } else { "true" },
-                encode_param(&url)
-            ),
-            None => String::new(),
-        },
-        _ => String::new(),
+        "off" => off = true,
+        "custom" => {
+            if let Some(url) = dns.template() {
+                switches.push(format!(
+                    "--enable-features=DnsOverHttps:Fallback/{}/Templates/{}",
+                    if dns.strict { "false" } else { "true" },
+                    encode_param(&url)
+                ));
+            }
+        }
+        _ => {}
     }
+    if net.quic_off {
+        switches.push("--disable-quic".into());
+    }
+    if net.proxy_mode == "custom" && !net.proxy_url.is_empty() {
+        switches.push(format!("--proxy-server={}", net.proxy_url));
+    }
+    (off, switches.join(" "))
+}
+
+/// The folder chosen for downloads.
+pub fn download_folder() -> Option<std::path::PathBuf> {
+    DOWNLOAD_FOLDER.lock().ok().and_then(|f| f.clone())
+}
+
+/// `name` in `folder`, or `name (1)`, `name (2)`... when a file of that name is there.
+pub fn unique_path(folder: &std::path::Path, name: &str) -> std::path::PathBuf {
+    let first = folder.join(name);
+    if !first.exists() {
+        return first;
+    }
+    let path = std::path::Path::new(name);
+    let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| name.to_string());
+    let extension = path.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
+    (1..1000).map(|n| folder.join(format!("{stem} ({n}){extension}"))).find(|p| !p.exists()).unwrap_or(first)
+}
+
+/// The connection the engine makes: HTTP/3 and a proxy. Like the DNS, they are
+/// switches the engine starts with, so a change applies at the next start.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct NetCfg {
+    /// No QUIC (HTTP/3 over UDP): every site goes over TCP. Some networks slow
+    /// or cut UDP, and a site that offers both then loads slowly.
+    pub quic_off: bool,
+    /// "system" (the proxy of Windows) or "custom" (`proxy_url`).
+    pub proxy_mode: String,
+    /// "http://host:port", "https://host:port", "socks4://host:port" or
+    /// "socks5://host:port": a proxy program running on this computer or
+    /// another one.
+    pub proxy_url: String,
+}
+
+impl Default for NetCfg {
+    fn default() -> Self {
+        Self { quic_off: false, proxy_mode: "system".into(), proxy_url: String::new() }
+    }
+}
+
+/// Where downloads go.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct DownloadsCfg {
+    /// A folder (a full path) every file is saved in; empty keeps the engine's
+    /// own, the Downloads folder.
+    pub folder: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -312,6 +412,8 @@ pub struct Custom {
     pub panel: PanelCfg,
     pub start: StartCfg,
     pub dns: DnsCfg,
+    pub net: NetCfg,
+    pub downloads: DownloadsCfg,
     /// "auto" (Windows' display language), "en" or "ru": the language of
     /// Nea's text and of the pages of Nea+ (`lang`).
     pub language: String,
@@ -327,8 +429,10 @@ impl Default for Custom {
             panel: PanelCfg::default(),
             start: StartCfg::default(),
             dns: DnsCfg::default(),
+            net: NetCfg::default(),
+            downloads: DownloadsCfg::default(),
             language: "auto".into(),
-            version: 2,
+            version: 3,
         }
     }
 }
@@ -348,6 +452,13 @@ pub fn migrate_settings(settings: &mut Settings) {
     if settings.custom.version < 2 {
         settings.check_updates = true;
         settings.custom.version = 2;
+    }
+    // Version 3: "always warn if secure DNS is unavailable" is off: with it on, a
+    // network that blocks the provider stops every site (YouTube too). It can
+    // be turned on again on the settings page.
+    if settings.custom.version < 3 {
+        settings.custom.dns.strict = false;
+        settings.custom.version = 3;
     }
 }
 
@@ -423,6 +534,15 @@ impl Custom {
         if !["auto", "en", "ru"].contains(&self.language.as_str()) {
             self.language = "auto".into();
         }
+        let q = &mut self.net;
+        if !["system", "custom"].contains(&q.proxy_mode.as_str()) {
+            q.proxy_mode = "system".into();
+        }
+        q.proxy_url = valid_proxy(&q.proxy_url).unwrap_or_default();
+        if q.proxy_mode == "custom" && q.proxy_url.is_empty() {
+            q.proxy_mode = "system".into();
+        }
+        self.downloads.folder = valid_folder(&self.downloads.folder).unwrap_or_default();
         let n = &mut self.dns;
         if !["default", "custom", "off"].contains(&n.mode.as_str()) {
             n.mode = "default".into();
@@ -529,8 +649,11 @@ pub fn set_runtime(custom: &Custom) {
     }
     THEME_GEN.fetch_add(1, Relaxed);
     crate::lang::set(&custom.language);
-    if let Ok(mut slot) = DNS_ARGUMENTS.lock() {
-        *slot = dns_arguments(&custom.dns);
+    if let Ok(mut slot) = NET_ARGUMENTS.lock() {
+        *slot = net_arguments(&custom.dns, &custom.net);
+    }
+    if let Ok(mut slot) = DOWNLOAD_FOLDER.lock() {
+        *slot = (!custom.downloads.folder.is_empty()).then(|| std::path::PathBuf::from(&custom.downloads.folder));
     }
 }
 
@@ -732,6 +855,16 @@ pub fn slide_spec() -> Spec {
         _ => curves::MOVE,
     };
     Spec { ms: SLIDE_MS.load(Relaxed).max(1), curve }
+}
+
+/// Whether a message from the settings page asks for the folder picker of
+/// the downloads (`{"nea":"custom-pick","what":"downloads"}`).
+pub fn is_download_folder_request(source: &str, json: &str) -> bool {
+    if !from_our_page(source) {
+        return false;
+    }
+    let Ok(message) = serde_json::from_str::<Value>(json) else { return false };
+    message.get("nea").and_then(Value::as_str) == Some("custom-pick") && message.get("what").and_then(Value::as_str) == Some("downloads")
 }
 
 /// Whether the text typed in the field asks for the settings page of Nea+.

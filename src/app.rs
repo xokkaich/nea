@@ -38,6 +38,7 @@ mod cover_ui;
 mod dock_ui;
 mod engine_ui;
 mod extensions_ui;
+mod folders_ui;
 mod frame_ui;
 mod fullscreen_ui;
 mod groups_ui;
@@ -2737,6 +2738,11 @@ impl App {
                 }
             }
             Event::WebMessage(id, source, json) => {
+                // Nea+ settings page: the folder picker for the downloads.
+                if crate::custom::is_download_folder_request(&source, &json) {
+                    self.choose_download_folder();
+                    return;
+                }
                 // Nea+ settings page and new tab page (`custom`).
                 if let Some(next) = crate::custom::from_message(&source, &json, &self.settings) {
                     self.install_settings(next, true);

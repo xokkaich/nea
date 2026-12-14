@@ -220,6 +220,32 @@ over this one. So the fork keeps its own channel:
   day, then starts the release. A conflict stops it; it needs a person.
 - `check_updates` is switched on once (`custom::migrate_settings`, version 2).
 
+### Network settings and the downloads folder
+
+On the Network tab of the settings page (`custom.dns`, `custom.net`):
+
+- DNS over HTTPS, "Personal" mode: the provider is cloudflare, cloudflare-ip
+  (`https://1.1.1.1/dns-query`), google, google-ip, quad9, quad9-ip, nextdns,
+  adguard, comss, chain (five services tried in turn, the ones by address
+  first) or custom. A service named by its address needs no lookup of its own
+  name, which a network that spoils lookups can break. `strict` (no fall-back
+  to the system's resolver) is off by default and was switched off once for
+  older settings (`custom.version` 3): with it on, a network that blocks the
+  provider stops every site. "Check which providers answer" asks each service
+  from the page and lists those that answer.
+- `net.quic_off` adds `--disable-quic` (every site over TCP);
+  `net.proxy_mode` "custom" with `net.proxy_url` (http, https, socks4 or socks5)
+  adds `--proxy-server`. Both are switches the engine starts with
+  (`custom::engine_arguments`), so they apply at the next start.
+- A DNS setting cannot change what a network does to a site's traffic itself
+  (a slowdown or a block that looks at the connection, not at the lookup).
+
+On the Downloads tab: `downloads.folder` (a full path; empty keeps the
+engine's Downloads folder). "Choose folder…" asks the browser for the system's
+folder picker (`{"nea":"custom-pick","what":"downloads"}`, `app::folders_ui`).
+`download_watch` gives each download that folder (`SetResultFilePath`), with a
+number added to a name already taken (`custom::unique_path`).
+
 ## Status of each feature
 
 This table gives the status of each feature in this version. "Verified" means

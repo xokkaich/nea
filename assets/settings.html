@@ -79,12 +79,14 @@
     <button data-tab="color" aria-selected="true">Colors</button>
     <button data-tab="start" aria-selected="false">Start screen</button>
     <button data-tab="panel" aria-selected="false">Side panel</button>
-    <button data-tab="privacy" aria-selected="false">Privacy</button>
+    <button data-tab="privacy" aria-selected="false">Network</button>
+    <button data-tab="files" aria-selected="false">Downloads</button>
   </nav>
   <section id="color" class="on"></section>
   <section id="start"></section>
   <section id="panel"></section>
   <section id="privacy"></section>
+  <section id="files"></section>
   <p class="note">Open this page again with the gear on the new tab page, or the address of this file.</p>
 </main>
 <script>
@@ -228,7 +230,31 @@
  "Good night": "Доброй ночи",
  "Good morning": "Доброе утро",
  "Good afternoon": "Добрый день",
- "Good evening": "Добрый вечер"
+ "Good evening": "Добрый вечер",
+ "Network": "Сеть",
+ "Downloads": "Загрузки",
+ "Cloudflare by address (1.1.1.1)": "Cloudflare по адресу (1.1.1.1)",
+ "Google by address (8.8.8.8)": "Google по адресу (8.8.8.8)",
+ "Quad9 by address (9.9.9.9)": "Quad9 по адресу (9.9.9.9)",
+ "Several in turn (Cloudflare, Google, Comss.one)": "Несколько по очереди (Cloudflare, Google, Comss.one)",
+ "several providers in turn": "несколько провайдеров по очереди",
+ "If sites stop loading, turn this off, or pick a provider that answers on your network (check below).": "Если сайты перестали открываться, выключите это или выберите провайдера, который отвечает в вашей сети (проверка ниже).",
+ "Check which providers answer": "Проверить, какие провайдеры отвечают",
+ "Checking…": "Проверка…",
+ "answers": "отвечает",
+ "no answer": "нет ответа",
+ "Connection": "Соединение",
+ "Turn off QUIC (HTTP/3)": "Отключить QUIC (HTTP/3)",
+ "Every site then goes over TCP. Helps on a network that slows or cuts UDP, where some sites load slowly.": "Все сайты будут работать по TCP. Помогает в сети, которая замедляет или режет UDP, где часть сайтов грузится медленно.",
+ "Proxy": "Прокси",
+ "System proxy (Windows)": "Системный прокси (Windows)",
+ "Own proxy": "Свой прокси",
+ "Proxy address": "Адрес прокси",
+ "A proxy program on this computer or another: http://127.0.0.1:8080 or socks5://127.0.0.1:1080.": "Программа-прокси на этом или другом компьютере: http://127.0.0.1:8080 или socks5://127.0.0.1:1080.",
+ "Save files in": "Сохранять файлы в",
+ "Default (the Downloads folder)": "По умолчанию (папка «Загрузки»)",
+ "Choose folder…": "Выбрать папку…",
+ "Every file the browser downloads goes to this folder. A file whose name is already there gets a number.": "Каждый скачанный файл попадает в эту папку. Если файл с таким именем уже есть, к имени добавляется номер."
 };
   var LANG = NEA.lang === "ru" ? "ru" : "en";
   function tr(text) { return LANG === "ru" && Object.prototype.hasOwnProperty.call(RU, text) ? RU[text] : text; }
@@ -593,11 +619,11 @@
     s.appendChild(resetRow("panel", "side panel"));
   })();
 
-  // ----- Privacy: DNS over HTTPS -----
+  // ----- Network: DNS over HTTPS, QUIC, a proxy -----
   (function () {
     var s = $("privacy");
-    var d = C.dns;
-    var NAMES = { cloudflare: "Cloudflare", google: "Google", quad9: "Quad9", nextdns: "NextDNS", adguard: "AdGuard", custom: tr("a custom provider") };
+    var d = C.dns, net = C.net;
+    var NAMES = { cloudflare: "Cloudflare", "cloudflare-ip": "Cloudflare", google: "Google", "google-ip": "Google", quad9: "Quad9", "quad9-ip": "Quad9", nextdns: "NextDNS", adguard: "AdGuard", comss: "Comss.one", chain: tr("several providers in turn"), custom: tr("a custom provider") };
     s.appendChild(heading("DNS over HTTPS"));
     var intro = document.createElement("p"); intro.className = "sub";
     intro.textContent = tr("The domain name system looks up the address of a site. Over HTTPS the lookup is encrypted, so your internet provider or others on the network cannot easily see which sites you are about to visit.");
@@ -611,7 +637,6 @@
     }
     var restart = document.createElement("p"); restart.className = "note";
     restart.textContent = tr("A change takes effect the next time Nea is started.");
-    var opts = {};
     var sub = document.createElement("div"); sub.className = "sub2";
     function radio(value, title, desc, extra) {
       var l = document.createElement("label"); l.className = "radio";
@@ -622,7 +647,7 @@
       var b = document.createElement("div"); b.className = "d"; b.textContent = tr(desc);
       tx.append(a, b);
       if (extra) tx.appendChild(extra);
-      l.append(i, tx); s.appendChild(l); opts[value] = l;
+      l.append(i, tx); s.appendChild(l);
     }
     function show() { sub.style.display = d.mode === "custom" ? "flex" : "none"; custom.style.display = d.provider === "custom" ? "" : "none"; }
 
@@ -631,9 +656,13 @@
     var wc = document.createElement("input"); wc.type = "checkbox"; wc.checked = !!d.strict;
     wc.addEventListener("change", function () { d.strict = wc.checked; sendCustom("dns.strict", wc.checked); });
     warn.append(wc, document.createTextNode(tr("Always warn if secure DNS is unavailable (never fall back to the system's resolver)")));
+    var hint = document.createElement("div"); hint.className = "d";
+    hint.textContent = tr("If sites stop loading, turn this off, or pick a provider that answers on your network (check below).");
     var pick = document.createElement("label"); pick.appendChild(document.createTextNode(tr("Choose provider:")));
     var sel = document.createElement("select");
-    [["cloudflare", "Cloudflare (default)"], ["google", "Google"], ["quad9", "Quad9"], ["nextdns", "NextDNS"], ["adguard", "AdGuard"], ["custom", "Custom\u2026"]].forEach(function (o) {
+    [["cloudflare", "Cloudflare (default)"], ["cloudflare-ip", "Cloudflare by address (1.1.1.1)"], ["google", "Google"], ["google-ip", "Google by address (8.8.8.8)"],
+     ["quad9", "Quad9"], ["quad9-ip", "Quad9 by address (9.9.9.9)"], ["nextdns", "NextDNS"], ["adguard", "AdGuard"], ["comss", "Comss.one"],
+     ["chain", "Several in turn (Cloudflare, Google, Comss.one)"], ["custom", "Custom\u2026"]].forEach(function (o) {
       var e = document.createElement("option"); e.value = o[0]; e.textContent = tr(o[1]); sel.appendChild(e);
     });
     sel.value = d.provider;
@@ -641,12 +670,40 @@
     pick.appendChild(sel);
     var custom = document.createElement("input"); custom.type = "text"; custom.placeholder = "https://dns.example.com/dns-query"; custom.value = d.custom_url || ""; custom.style.width = "100%";
     custom.addEventListener("input", function () { d.custom_url = custom.value.trim(); sendCustom("dns.custom_url", d.custom_url, 400); });
-    sub.append(warn, pick, custom);
+    sub.append(warn, hint, pick, custom);
 
     radio("default", "Default", "Use the engine's secure DNS in regions where it is available.");
     radio("custom", "Personal", "Always use secure DNS, with control over the provider and the fall-back behaviour.", sub);
     radio("off", "Off", "Use your system's DNS resolver.");
     paintStatus(); show();
+
+    // Which providers answer on this network: a request to each, without
+    // reading the answer (a server that sends no CORS headers still counts).
+    var PROBES = [["Cloudflare", "https://cloudflare-dns.com/dns-query"], ["Cloudflare (1.1.1.1)", "https://1.1.1.1/dns-query"],
+      ["Google", "https://dns.google/dns-query"], ["Google (8.8.8.8)", "https://8.8.8.8/dns-query"],
+      ["Quad9", "https://dns.quad9.net/dns-query"], ["Quad9 (9.9.9.9)", "https://9.9.9.9/dns-query"],
+      ["NextDNS", "https://dns.nextdns.io/dns-query"], ["AdGuard", "https://dns.adguard-dns.com/dns-query"], ["Comss.one", "https://dns.comss.one/dns-query"]];
+    function probe(url) {
+      var t0 = performance.now(), ctl = new AbortController();
+      var timer = setTimeout(function () { ctl.abort(); }, 5000);
+      return fetch(url + "?dns=AAABAAABAAAAAAAAB2V4YW1wbGUDY29tAAABAAE", { mode: "no-cors", cache: "no-store", signal: ctl.signal })
+        .then(function () { return Math.round(performance.now() - t0); }, function () { return -1; })
+        .then(function (ms) { clearTimeout(timer); return ms; });
+    }
+    var results = document.createElement("div"); results.className = "d";
+    var run = button("Check which providers answer", function () {
+      results.textContent = tr("Checking\u2026");
+      Promise.all(PROBES.map(function (p) { return probe(p[1]).then(function (ms) { return [p[0], ms]; }); })).then(function (all) {
+        results.textContent = "";
+        all.forEach(function (r) {
+          var line = document.createElement("div");
+          line.textContent = (r[1] >= 0 ? "\u2713 " : "\u2717 ") + r[0] + " \u2014 " + (r[1] >= 0 ? tr("answers") + ", " + r[1] + " " + tr("ms") : tr("no answer"));
+          results.appendChild(line);
+        });
+      });
+    });
+    var probeBox = document.createElement("div"); probeBox.className = "themebox"; probeBox.append(run, results);
+    s.appendChild(probeBox);
     s.appendChild(restart);
 
     var test = document.createElement("a"); test.href = "https://one.one.one.one/help/"; test.textContent = tr("Check that it works (opens Cloudflare's test page)");
@@ -654,6 +711,30 @@
     var tp = document.createElement("p"); tp.className = "note"; tp.appendChild(test);
     var tp2 = document.createElement("span"); tp2.textContent = tr(" The page says \u201cUsing DNS over HTTPS (DoH): Yes\u201d when it is on.");
     tp.appendChild(tp2); s.appendChild(tp);
+
+    s.appendChild(heading("Connection"));
+    s.appendChild(row("Turn off QUIC (HTTP/3)", "Every site then goes over TCP. Helps on a network that slows or cuts UDP, where some sites load slowly.", customCheck("net.quic_off")));
+    var pm = select("net.proxy_mode", [["system", "System proxy (Windows)"], ["custom", "Own proxy"]]);
+    s.appendChild(row("Proxy", null, pm));
+    var pu = textField("net.proxy_url", "socks5://127.0.0.1:1080", 120);
+    pu[0].style.width = "230px";
+    s.appendChild(row("Proxy address", "A proxy program on this computer or another: http://127.0.0.1:8080 or socks5://127.0.0.1:1080.", pu));
+    var note = document.createElement("p"); note.className = "note"; note.textContent = tr("A change takes effect the next time Nea is started.");
+    s.appendChild(note);
+  })();
+
+  // ----- Downloads -----
+  (function () {
+    var s = $("files");
+    s.appendChild(heading("Downloads"));
+    var label = document.createElement("span"); label.className = "val"; label.style.width = "auto"; label.style.maxWidth = "260px"; label.style.overflow = "hidden"; label.style.textOverflow = "ellipsis"; label.style.whiteSpace = "nowrap";
+    label.textContent = (C.downloads && C.downloads.folder) || tr("Default (the Downloads folder)");
+    label.title = label.textContent;
+    var pending = false;
+    window.addEventListener("focus", function () { if (pending) { pending = false; setTimeout(function () { location.reload(); }, 600); } });
+    var choose = button("Choose folder\u2026", function () { pending = true; post({ nea: "custom-pick", what: "downloads" }); }, true);
+    var reset = button("Default", function () { sendCustom("downloads.folder", ""); setTimeout(function () { location.reload(); }, 500); });
+    s.appendChild(row("Save files in", "Every file the browser downloads goes to this folder. A file whose name is already there gets a number.", [label, choose, reset]));
   })();
 
   document.querySelectorAll("#tabs button").forEach(function (b) {

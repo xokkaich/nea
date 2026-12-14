@@ -345,6 +345,7 @@ fn russian(text: &str) -> Option<&'static str> {
         "The field opens in the middle. Find in page stays at the top." => "Поле открывается по центру. Поиск по странице остаётся сверху.",
         "The field opens at the bottom, and its list opens upward." => "Поле открывается снизу, а его список раскрывается вверх.",
         "Used by another program" => "Используется другой программой",
+        "Choose the folder for downloads" => "Выберите папку для загрузок",
         _ => return None,
     })
 }
