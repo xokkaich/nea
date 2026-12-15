@@ -220,6 +220,16 @@ over this one. So the fork keeps its own channel:
   day, then starts the release. A conflict stops it; it needs a person.
 - `check_updates` is switched on once (`custom::migrate_settings`, version 2).
 
+### Search engine
+
+The Search tab of the settings page picks the engine the field and the start
+page search with (`search_url` of the settings: Google, Yandex, Bing,
+DuckDuckGo, Brave, Startpage, Ecosia, Mail.ru, Yahoo, Qwant or an address with
+`{q}`); a message from the page changes it (`custom::from_message`, checked with
+`settings::valid_search_url`). "Check which search engines open" asks each from
+the page. The author's default, DuckDuckGo, does not open on some networks, so
+settings with it become Google once when Russian is in use (`custom.version` 4).
+
 ### Network settings and the downloads folder
 
 On the Network tab of the settings page (`custom.dns`, `custom.net`):

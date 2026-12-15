@@ -79,12 +79,14 @@
     <button data-tab="color" aria-selected="true">Colors</button>
     <button data-tab="start" aria-selected="false">Start screen</button>
     <button data-tab="panel" aria-selected="false">Side panel</button>
+    <button data-tab="search" aria-selected="false">Search</button>
     <button data-tab="privacy" aria-selected="false">Network</button>
     <button data-tab="files" aria-selected="false">Downloads</button>
   </nav>
   <section id="color" class="on"></section>
   <section id="start"></section>
   <section id="panel"></section>
+  <section id="search"></section>
   <section id="privacy"></section>
   <section id="files"></section>
   <p class="note">Open this page again with the gear on the new tab page, or the address of this file.</p>
@@ -254,7 +256,15 @@
  "Save files in": "Сохранять файлы в",
  "Default (the Downloads folder)": "По умолчанию (папка «Загрузки»)",
  "Choose folder…": "Выбрать папку…",
- "Every file the browser downloads goes to this folder. A file whose name is already there gets a number.": "Каждый скачанный файл попадает в эту папку. Если файл с таким именем уже есть, к имени добавляется номер."
+ "Every file the browser downloads goes to this folder. A file whose name is already there gets a number.": "Каждый скачанный файл попадает в эту папку. Если файл с таким именем уже есть, к имени добавляется номер.",
+ "Search": "Поиск",
+ "Search engine": "Поисковая система",
+ "Which search engine the address field and the new tab page use for what you type.": "Какая поисковая система используется для запросов из строки адреса и со страницы новой вкладки.",
+ "Search engine address": "Адрес поисковой системы",
+ "Use {q} where the text you search for goes.": "Вместо {q} подставляется текст запроса.",
+ "Check which search engines open": "Проверить, какие поисковые системы открываются",
+ "opens": "открывается",
+ "does not open": "не открывается"
 };
   var LANG = NEA.lang === "ru" ? "ru" : "en";
   function tr(text) { return LANG === "ru" && Object.prototype.hasOwnProperty.call(RU, text) ? RU[text] : text; }
@@ -617,6 +627,70 @@
     s.appendChild(row("Tab title size", null, range("panel.text_size", 10, 22, 1, " px")));
     s.appendChild(row("Site icon size", null, range("panel.icon_size", 12, 32, 1, " px")));
     s.appendChild(resetRow("panel", "side panel"));
+  })();
+
+  // ----- Search engine -----
+  (function () {
+    var s = $("search");
+    var ENGINES = [
+      ["Google", "https://www.google.com/search?q={q}", "https://www.google.com/"],
+      ["Yandex", "https://yandex.ru/search/?text={q}", "https://yandex.ru/"],
+      ["Bing", "https://www.bing.com/search?q={q}", "https://www.bing.com/"],
+      ["DuckDuckGo", "https://duckduckgo.com/?q={q}", "https://duckduckgo.com/"],
+      ["Brave Search", "https://search.brave.com/search?q={q}", "https://search.brave.com/"],
+      ["Startpage", "https://www.startpage.com/do/search?q={q}", "https://www.startpage.com/"],
+      ["Ecosia", "https://www.ecosia.org/search?q={q}", "https://www.ecosia.org/"],
+      ["Mail.ru", "https://go.mail.ru/search?q={q}", "https://go.mail.ru/"],
+      ["Yahoo", "https://search.yahoo.com/search?p={q}", "https://search.yahoo.com/"],
+      ["Qwant", "https://www.qwant.com/?q={q}", "https://www.qwant.com/"]
+    ];
+    var current = NEA.search || "";
+    s.appendChild(heading("Search engine"));
+    var intro = document.createElement("p"); intro.className = "sub";
+    intro.textContent = tr("Which search engine the address field and the new tab page use for what you type.");
+    s.appendChild(intro);
+    var sel = document.createElement("select");
+    ENGINES.forEach(function (e) { var o = document.createElement("option"); o.value = e[1]; o.textContent = e[0]; sel.appendChild(o); });
+    var other = document.createElement("option"); other.value = "custom"; other.textContent = tr("Custom\u2026"); sel.appendChild(other);
+    var known = ENGINES.some(function (e) { return e[1] === current; });
+    sel.value = known ? current : "custom";
+    var custom = document.createElement("input"); custom.type = "text"; custom.style.width = "100%"; custom.placeholder = "https://example.com/search?q={q}";
+    custom.value = known ? "" : current;
+    function showCustom() { customRow.style.display = sel.value === "custom" ? "" : "none"; }
+    sel.addEventListener("change", function () { showCustom(); if (sel.value !== "custom") sendFlat("search_url", sel.value); });
+    custom.addEventListener("input", function () {
+      var v = custom.value.trim();
+      if (/^https?:\/\//i.test(v) && v.indexOf("{q}") >= 0 && !/\s/.test(v)) sendFlat("search_url", v);
+    });
+    s.appendChild(row("Search engine", null, [sel]));
+    var customRow = row("Search engine address", "Use {q} where the text you search for goes.", []);
+    customRow.querySelector(".ctl").appendChild(custom);
+    custom.style.width = "260px";
+    s.appendChild(customRow);
+    showCustom();
+
+    // Which of them open on this network: a request to each, the answer unread.
+    var results = document.createElement("div"); results.className = "d";
+    function reach(url) {
+      var t0 = performance.now(), ctl = new AbortController();
+      var timer = setTimeout(function () { ctl.abort(); }, 6000);
+      return fetch(url, { mode: "no-cors", cache: "no-store", signal: ctl.signal })
+        .then(function () { return Math.round(performance.now() - t0); }, function () { return -1; })
+        .then(function (ms) { clearTimeout(timer); return ms; });
+    }
+    var run = button("Check which search engines open", function () {
+      results.textContent = tr("Checking\u2026");
+      Promise.all(ENGINES.map(function (e) { return reach(e[2]).then(function (ms) { return [e[0], ms]; }); })).then(function (all) {
+        results.textContent = "";
+        all.forEach(function (r) {
+          var line = document.createElement("div");
+          line.textContent = (r[1] >= 0 ? "\u2713 " : "\u2717 ") + r[0] + " \u2014 " + (r[1] >= 0 ? tr("opens") + ", " + r[1] + " " + tr("ms") : tr("does not open"));
+          results.appendChild(line);
+        });
+      });
+    });
+    var box = document.createElement("div"); box.className = "themebox"; box.append(run, results);
+    s.appendChild(box);
   })();
 
   // ----- Network: DNS over HTTPS, QUIC, a proxy -----

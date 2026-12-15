@@ -27,14 +27,18 @@ fn system_is_russian() -> bool {
     unsafe { GetUserDefaultUILanguage() & 0x3FF == 0x19 }
 }
 
-/// Sets the language from the setting: "auto", "en" or "ru".
-pub fn set(setting: &str) {
-    let russian = match setting {
+/// Whether the setting ("auto", "en" or "ru") means Russian.
+pub fn is_russian(setting: &str) -> bool {
+    match setting {
         "ru" => true,
         "en" => false,
         _ => system_is_russian(),
-    };
-    LANGUAGE.store(russian as u8, Relaxed);
+    }
+}
+
+/// Sets the language from the setting: "auto", "en" or "ru".
+pub fn set(setting: &str) {
+    LANGUAGE.store(is_russian(setting) as u8, Relaxed);
 }
 
 /// The language in use, for the local pages: "ru" or "en".

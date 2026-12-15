@@ -208,7 +208,7 @@ impl Default for StartCfg {
             show_tiles: true,
             tile_size: 92,
             tiles: vec![
-                tile("DuckDuckGo", "https://duckduckgo.com"),
+                tile("Google", "https://www.google.com"),
                 tile("Wikipedia", "https://wikipedia.org"),
                 tile("GitHub", "https://github.com"),
             ],
@@ -432,7 +432,7 @@ impl Default for Custom {
             net: NetCfg::default(),
             downloads: DownloadsCfg::default(),
             language: "auto".into(),
-            version: 3,
+            version: 4,
         }
     }
 }
@@ -459,6 +459,22 @@ pub fn migrate_settings(settings: &mut Settings) {
     if settings.custom.version < 3 {
         settings.custom.dns.strict = false;
         settings.custom.version = 3;
+    }
+    // Version 4: the author's search engine, DuckDuckGo, does not open on some
+    // networks (in Russia, for one), so every query from the field ended in
+    // an error page. With Russian chosen it becomes Google, unless the person
+    // had picked another; the start page's DuckDuckGo site follows it.
+    if settings.custom.version < 4 {
+        if settings.search_url == "https://duckduckgo.com/?q={q}" && crate::lang::is_russian(&settings.custom.language) {
+            settings.search_url = "https://www.google.com/search?q={q}".to_string();
+        }
+        for tile in &mut settings.custom.start.tiles {
+            if tile.u == "https://duckduckgo.com" && tile.n == "DuckDuckGo" {
+                tile.n = "Google".into();
+                tile.u = "https://www.google.com".into();
+            }
+        }
+        settings.custom.version = 4;
     }
 }
 
@@ -968,6 +984,13 @@ pub fn from_message(source: &str, json: &str, now: &Settings) -> Option<Settings
                 }
                 if let Some(text) = patch.get("accent_color").and_then(Value::as_str) {
                     next.accent_color = hex_or_empty(text);
+                }
+                if let Some(text) = patch.get("search_url").and_then(Value::as_str) {
+                    if text.len() <= 300 && crate::settings::valid_search_url(text) {
+                        next.search_url = text.trim().to_string();
+                    } else {
+                        return None;
+                    }
                 }
                 if let Some(on) = patch.get("sidebar_autohide").and_then(Value::as_bool) {
                     next.sidebar_autohide = on;
