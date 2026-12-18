@@ -62,6 +62,8 @@ pub const ARG_TORN_FROM: &str = "--torn-from";
 /// A tab will come by message from the window named in `ARG_TORN_FROM`: the
 /// window starts with no tab, and does not open the field for a new one.
 pub const ARG_TAB_COMES: &str = "--tab-comes";
+/// Nea+: the window is a small one for an extension's pop-up: no tabs shown.
+pub const ARG_POPUP: &str = "--popup";
 /// Where the page was scrolled, `x,y` in CSS pixels. Only a window of an older
 /// version writes it: a tab no longer crosses on the command line.
 pub const ARG_SCROLL: &str = "--scroll";
@@ -129,6 +131,8 @@ pub struct Launch {
     pub muted: bool,
     /// A tab comes by message (`ARG_TAB_COMES`).
     pub tab_comes: bool,
+    /// A small window for an extension's pop-up (`ARG_POPUP`).
+    pub popup: bool,
 }
 
 /// What a torn-off tab adds to the arguments of the window it opens. The tab
@@ -141,6 +145,8 @@ pub struct Torn {
     pub from: Option<isize>,
     /// The window waits for a tab from `from`.
     pub tab_comes: bool,
+    /// The window is a small one for an extension's pop-up (`ARG_POPUP`).
+    pub popup: bool,
 }
 
 /// A new secondary window's slot: the name of the file of its tabs.
@@ -340,6 +346,11 @@ pub fn from_args<I: IntoIterator<Item = OsString>>(args: I) -> Launch {
             i += 1;
             continue;
         }
+        if arg == ARG_POPUP {
+            launch.popup = true;
+            i += 1;
+            continue;
+        }
         if let Some(value) = option_value(arg, ARG_SIZE) {
             launch.size = parse_size(value);
             i += 1;
@@ -392,6 +403,9 @@ pub fn spawn_args(profile: u32, at: Option<(i32, i32)>, torn: &Torn) -> Vec<Stri
         args.push(profile.to_string());
     }
     args.push(ARG_NEW_WINDOW.to_string());
+    if torn.popup {
+        args.push(ARG_POPUP.to_string());
+    }
     if let Some((x, y)) = at {
         args.push(format!("{ARG_AT}={x},{y}"));
     }
@@ -415,7 +429,8 @@ pub fn spawn_args(profile: u32, at: Option<(i32, i32)>, torn: &Torn) -> Vec<Stri
 /// Nea windows: what the field accepts (`omnibox::resolve`). A window of the
 /// profile is as trusted as the one that sent the tab; `default_browser::link`
 /// is the stricter rule for what comes from outside.
-const CROSSING_SCHEMES: [&str; 7] = ["http://", "https://", "file://", "about:", "data:", "view-source:", "edge://"];
+// Nea+: "chrome-extension://" too, for the pop-up of an extension that goes to a window of its own.
+const CROSSING_SCHEMES: [&str; 8] = ["http://", "https://", "file://", "about:", "data:", "view-source:", "edge://", "chrome-extension://"];
 
 /// The address of a tab as it may cross between two Nea windows, or None when
 /// it may not: the address is one of `CROSSING_SCHEMES` and holds no control

@@ -81,7 +81,7 @@
     <button data-tab="panel" aria-selected="false">Side panel</button>
     <button data-tab="search" aria-selected="false">Search</button>
     <button data-tab="privacy" aria-selected="false">Network</button>
-    <button data-tab="files" aria-selected="false">Downloads</button>
+    <button data-tab="files" aria-selected="false">Files and extensions</button>
   </nav>
   <section id="color" class="on"></section>
   <section id="start"></section>
@@ -235,6 +235,7 @@
  "Good evening": "Добрый вечер",
  "Network": "Сеть",
  "Downloads": "Загрузки",
+ "Files and extensions": "Файлы и расширения",
  "Cloudflare by address (1.1.1.1)": "Cloudflare по адресу (1.1.1.1)",
  "Google by address (8.8.8.8)": "Google по адресу (8.8.8.8)",
  "Quad9 by address (9.9.9.9)": "Quad9 по адресу (9.9.9.9)",
@@ -264,7 +265,12 @@
  "Use {q} where the text you search for goes.": "Вместо {q} подставляется текст запроса.",
  "Check which search engines open": "Проверить, какие поисковые системы открываются",
  "opens": "открывается",
- "does not open": "не открывается"
+ "does not open": "не открывается",
+ "Extensions": "Расширения",
+ "Pop-up in a small window": "Всплывающее окно расширения — в маленьком окне",
+ "What an extension's button opens (its pop-up) comes up in a small window near the top right, as in Chrome, not in a tab.": "То, что открывает кнопка расширения (его всплывающее окно), появляется в маленьком окне справа вверху, как в Chrome, а не во вкладке.",
+ "Window width": "Ширина окна",
+ "Window height": "Высота окна"
 };
   var LANG = NEA.lang === "ru" ? "ru" : "en";
   function tr(text) { return LANG === "ru" && Object.prototype.hasOwnProperty.call(RU, text) ? RU[text] : text; }
@@ -795,6 +801,15 @@
     s.appendChild(row("Proxy address", "A proxy program on this computer or another: http://127.0.0.1:8080 or socks5://127.0.0.1:1080.", pu));
     var note = document.createElement("p"); note.className = "note"; note.textContent = tr("A change takes effect the next time Nea is started.");
     s.appendChild(note);
+  })();
+
+  // ----- Extensions -----
+  (function () {
+    var s = $("files");
+    s.appendChild(heading("Extensions"));
+    s.appendChild(row("Pop-up in a small window", "What an extension's button opens (its pop-up) comes up in a small window near the top right, as in Chrome, not in a tab.", customCheck("extensions.popup_window")));
+    s.appendChild(row("Window width", null, range("extensions.popup_width", 250, 900, 10, " px")));
+    s.appendChild(row("Window height", null, range("extensions.popup_height", 200, 900, 10, " px")));
   })();
 
   // ----- Downloads -----

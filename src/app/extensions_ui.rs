@@ -835,12 +835,48 @@ impl App {
             self.open_extension_page(index, Some(panel));
             return true;
         }
+        let is_popup = extension.popup.is_some();
         let page = extension.popup.clone().or_else(|| extension.options.clone());
         if page.is_none() {
             return false;
         }
         self.open_extension_page(index, page);
+        if is_popup {
+            self.pop_out_extension_page();
+        }
         true
+    }
+
+    /// Nea+: the extension's pop-up page, just opened as the active tab, goes to
+    /// a small window of its own near the top right (`custom.extensions`), as
+    /// Chrome shows a pop-up. It stays a tab where the window cannot start.
+    fn pop_out_extension_page(&mut self) {
+        let cfg = self.settings.custom.extensions.clone();
+        if !cfg.popup_window {
+            return;
+        }
+        let Some(id) = self.tabs.active else { return };
+        if self.tabs.count() <= 1 || self.split.tear.waiting_for_window() {
+            return;
+        }
+        let Some(transfer) = self.tab_transfer(id) else { return };
+        if !crate::window_launch::may_cross(&transfer) {
+            return;
+        }
+        let scale = self.scale;
+        let (width, height) = (crate::frame::px(cfg.popup_width as i32, scale), crate::frame::px(cfg.popup_height as i32, scale));
+        let (client_width, _) = self.client_size();
+        let mut corner = windows::Win32::Foundation::POINT {
+            x: (client_width - width - crate::frame::px(12, scale)).max(0),
+            y: self.layout.content.top + crate::frame::px(6, scale),
+        };
+        unsafe {
+            let _ = windows::Win32::Graphics::Gdi::ClientToScreen(self.hwnd, &mut corner);
+        }
+        let torn = crate::window_launch::Torn { size: Some((width, height)), popup: true, ..Default::default() };
+        if self.tear_open_window(id, Some((corner.x, corner.y)), torn, None, None) {
+            self.tear_ask_scroll(id);
+        }
     }
 
     /// The puzzle button's menu: every extension with what can be done with

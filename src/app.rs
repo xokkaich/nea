@@ -548,11 +548,16 @@ pub fn run() -> windows::core::Result<()> {
     // brought back reads them there, and its place, like the main one.
     let restoring = secondary && launch.restore.is_some();
     let slot = secondary.then(|| launch.restore.unwrap_or_else(crate::window_launch::new_slot));
-    let session: Session = match launch.restore {
+    let mut session: Session = match launch.restore {
         Some(saved) if secondary => read_or_hold(&crate::window_launch::slot_path(saved)),
         _ if secondary => session,
         _ => adopt_saved_window(session, &data),
     };
+    if launch.popup {
+        // A small window for an extension's pop-up: no tabs, just the page.
+        session.vertical_tabs = true;
+        session.sidebar_collapsed = true;
+    }
     let hwnd = create_window(&session, secondary && !restoring, launch.at, launch.size)?;
     crate::diag::trace(|| "startup: window created".to_string());
     crate::app_icon::apply(hwnd);

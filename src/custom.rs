@@ -396,6 +396,24 @@ impl Default for NetCfg {
     }
 }
 
+/// Extensions' pop-ups.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ExtensionsCfg {
+    /// The pop-up of an extension (what its button opens) comes up in a small
+    /// window of its own, near the top right, as in Chrome, not in a tab.
+    pub popup_window: bool,
+    /// The small window's size in pixels at 100 %.
+    pub popup_width: u16,
+    pub popup_height: u16,
+}
+
+impl Default for ExtensionsCfg {
+    fn default() -> Self {
+        Self { popup_window: true, popup_width: 380, popup_height: 600 }
+    }
+}
+
 /// Where downloads go.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -414,6 +432,7 @@ pub struct Custom {
     pub dns: DnsCfg,
     pub net: NetCfg,
     pub downloads: DownloadsCfg,
+    pub extensions: ExtensionsCfg,
     /// "auto" (Windows' display language), "en" or "ru": the language of
     /// Nea's text and of the pages of Nea+ (`lang`).
     pub language: String,
@@ -431,6 +450,7 @@ impl Default for Custom {
             dns: DnsCfg::default(),
             net: NetCfg::default(),
             downloads: DownloadsCfg::default(),
+            extensions: ExtensionsCfg::default(),
             language: "auto".into(),
             version: 4,
         }
@@ -559,6 +579,8 @@ impl Custom {
             q.proxy_mode = "system".into();
         }
         self.downloads.folder = valid_folder(&self.downloads.folder).unwrap_or_default();
+        self.extensions.popup_width = self.extensions.popup_width.clamp(250, 900);
+        self.extensions.popup_height = self.extensions.popup_height.clamp(200, 900);
         let n = &mut self.dns;
         if !["default", "custom", "off"].contains(&n.mode.as_str()) {
             n.mode = "default".into();

@@ -220,6 +220,20 @@ over this one. So the fork keeps its own channel:
   day, then starts the release. A conflict stops it; it needs a person.
 - `check_updates` is switched on once (`custom::migrate_settings`, version 2).
 
+### Extensions' pop-ups in a small window
+
+`custom.extensions` (`popup_window`, `popup_width`, `popup_height`; the Files and
+extensions tab of the settings page): a click on an extension's button opens its
+pop-up page, and with `popup_window` on that page goes to a small window of its
+own near the top right of the window, as Chrome shows it, not a tab
+(`extensions_ui::pop_out_extension_page`). It reuses the tear-off of a tab: the
+page opens as a tab, and a new window is started for it with the size and the
+place (`window_launch::Torn`), with `--popup`, which opens the window with no
+tabs shown. For that, `chrome-extension://` is one of the schemes a tab may have
+when it crosses between two Nea windows (`CROSSING_SCHEMES`). A pop-up that
+cannot go (one tab only, or a window already on its way) stays a tab. The menu
+items that say "(in a tab)" still open a tab.
+
 ### Search engine
 
 The Search tab of the settings page picks the engine the field and the start

@@ -818,6 +818,7 @@ impl App {
             look: look.as_ref().and_then(|p| p.file_name()).and_then(|n| n.to_str()).map(str::to_string),
             from: Some(self.hwnd.0 as isize),
             tab_comes: true,
+            popup: false,
         };
         let scroll = self.split.tear.scroll;
         if self.tear_open_window(dragged, Some((rect.left, rect.top)), torn, scroll, look) {
